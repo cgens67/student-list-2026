@@ -6534,6 +6534,158 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 })();
 </script>
 
+<script>
+(function () {
+  const wrap = document.getElementById('doodleColorsWrap');
+  if (!wrap || document.getElementById('btnDoodleCustomColor')) return;
+
+  const PRESETS = ['#FFFFFF', '#000000', '#FF3B30', '#007AFF', '#34C759', '#FFCC00', '#AF52DE'];
+  const STORAGE_KEY = 'userDoodleCustomColors';
+  let customColors = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (Array.isArray(saved)) {
+      customColors = saved.filter(c => /^#[0-9A-Fa-f]{6}$/.test(String(c || '').trim())).map(c => c.toUpperCase()).slice(0, 6);
+    }
+  } catch (_) {}
+
+  window._lastDoodleColor = '#FFFFFF';
+  const _origSetColor = window.setDoodleColor;
+  window.setDoodleColor = function (color, el) {
+    window._lastDoodleColor = String(color || '#FFFFFF').toUpperCase();
+    return _origSetColor ? _origSetColor(color, el) : undefined;
+  };
+
+  // Allow typing hex codes without "#" and expand brightness range on color picker
+  const lightSlider = document.getElementById('cpLightSlider');
+  if (lightSlider) { lightSlider.min = '5'; lightSlider.max = '95'; }
+
+  const _origHexType = window.onCpHexType;
+  window.onCpHexType = function (val, syncInput = false) {
+    let v = String(val || '').trim();
+    if (/^[0-9A-Fa-f]{6}$/.test(v)) v = '#' + v;
+    return _origHexType ? _origHexType(v, syncInput) : undefined;
+  };
+
+  const hexToHsl = (hex) => {
+    const m = /^#?([0-9A-Fa-f]{6})$/.exec(String(hex || '').trim());
+    if (!m) return { h: 211, l: 50 };
+    const r = parseInt(m[1].slice(0, 2), 16) / 255;
+    const g = parseInt(m[1].slice(2, 4), 16) / 255;
+    const b = parseInt(m[1].slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h = Math.round(h * 60);
+      if (h < 0) h += 360;
+    }
+    const l = Math.round(((max + min) / 2) * 100);
+    return { h, l: Math.max(5, Math.min(95, l)) };
+  };
+
+  const _origOpenPicker = window.openUiColorPicker;
+  window.openUiColorPicker = function (initHex, cb) {
+    const r = _origOpenPicker ? _origOpenPicker(initHex, cb) : undefined;
+    const { h, l } = hexToHsl(initHex);
+    const hEl = document.getElementById('cpHueSlider'), lEl = document.getElementById('cpLightSlider');
+    if (hEl) hEl.value = h;
+    if (lEl) lEl.value = l;
+    return r;
+  };
+
+  // Insert custom swatch container + rainbow picker button before divider
+  const divider = wrap.querySelector('div[style*="width:1px"]');
+  const customContainer = document.createElement('div');
+  customContainer.id = 'doodleCustomSwatches';
+  customContainer.style.cssText = 'display:contents;';
+
+  const customBtn = document.createElement('div');
+  customBtn.id = 'btnDoodleCustomColor';
+  customBtn.className = 'd-color';
+  customBtn.title = 'Custom Color';
+  customBtn.style.cssText = 'background:conic-gradient(from 180deg,#FF3B30,#FF9500,#FFCC00,#34C759,#007AFF,#AF52DE,#FF3B30);box-shadow:0 2px 4px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;color:#FFFFFF;';
+  customBtn.innerHTML = `<span class="material-icons-round" style="font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,0.55);pointer-events:none;">colorize</span>`;
+  customBtn.onclick = () => window.openDoodleCustomColorPicker();
+
+  if (divider) {
+    wrap.insertBefore(customContainer, divider);
+    wrap.insertBefore(customBtn, divider);
+  } else {
+    wrap.appendChild(customContainer);
+    wrap.appendChild(customBtn);
+  }
+
+  const saveCustomColors = () => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(customColors)); } catch (_) {}
+  };
+
+  const renderCustomSwatches = (activeHex = null) => {
+    customContainer.innerHTML = '';
+    customColors.forEach((hex) => {
+      const dot = document.createElement('div');
+      dot.className = 'd-color d-custom-dot';
+      dot.dataset.hex = hex;
+      dot.style.cssText = `background:${hex};box-shadow:0 2px 4px rgba(0,0,0,0.2),inset 0 0 0 1px rgba(128,128,128,0.25);`;
+      dot.onclick = () => window.setDoodleColor(hex, dot);
+
+      // Long-press or right-click removes a saved custom color
+      let holdTimer = null;
+      const removeDot = () => {
+        customColors = customColors.filter(c => c !== hex);
+        saveCustomColors();
+        const wasActive = dot.classList.contains('active');
+        renderCustomSwatches(wasActive ? null : window._lastDoodleColor);
+        if (wasActive) {
+          const firstPreset = wrap.querySelector('.d-color');
+          if (firstPreset) window.setDoodleColor('#FFFFFF', firstPreset);
+        }
+        if (window.showToast) {
+          const lg = typeof curLang !== 'undefined' ? curLang : 'en';
+          window.showToast(lg === 'bm' ? 'Warna dipadam' : (lg === 'cn' ? '已删除自定义颜色' : 'Custom color removed'), 'delete');
+        }
+      };
+      dot.addEventListener('touchstart', () => { holdTimer = setTimeout(removeDot, 600); }, { passive: true });
+      dot.addEventListener('touchend', () => clearTimeout(holdTimer), { passive: true });
+      dot.addEventListener('touchmove', () => clearTimeout(holdTimer), { passive: true });
+      dot.addEventListener('contextmenu', (e) => { e.preventDefault(); removeDot(); });
+
+      customContainer.appendChild(dot);
+      if (activeHex && hex === activeHex) dot.classList.add('active');
+    });
+  };
+
+  window.openDoodleCustomColorPicker = function () {
+    if (typeof triggerHaptic === 'function') triggerHaptic();
+    const startHex = /^#[0-9A-Fa-f]{6}$/.test(window._lastDoodleColor || '') ? window._lastDoodleColor : '#007AFF';
+    window.openUiColorPicker(startHex, (pickedHex) => {
+      const hex = String(pickedHex || '#007AFF').toUpperCase();
+      const presetIdx = PRESETS.indexOf(hex);
+      if (presetIdx !== -1) {
+        const presetEls = Array.from(wrap.children).filter(el => el.classList && el.classList.contains('d-color') && !el.classList.contains('d-custom-dot') && el.id !== 'btnDoodleCustomColor' && el.id !== 'btnEraserMode');
+        if (presetEls[presetIdx]) {
+          window.setDoodleColor(hex, presetEls[presetIdx]);
+          return;
+        }
+      }
+      if (!customColors.includes(hex)) {
+        customColors.push(hex);
+        if (customColors.length > 6) customColors.shift();
+        saveCustomColors();
+      }
+      renderCustomSwatches(hex);
+      const targetDot = Array.from(customContainer.children).find(el => el.dataset.hex === hex);
+      window.setDoodleColor(hex, targetDot || customBtn);
+      if (targetDot && targetDot.scrollIntoView) targetDot.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+  };
+
+  renderCustomSwatches();
+})();
+</script>
+
 <script>(function(){const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');const sfSvg=(k,sz)=>{const s=sz||24;if(k==='sparkles')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3L11.1 7.9L16 9.5L11.1 11.1L9.5 16L7.9 11.1L3 9.5L7.9 7.9L9.5 3Z" fill="currentColor" fill-opacity="0.18"/><path d="M18 13L18.9 15.6L21.5 16.5L18.9 17.4L18 20L17.1 17.4L14.5 16.5L17.1 15.6L18 13Z" fill="currentColor"/><path d="M18.5 3.5L19 5L20.5 5.5L19 6L18.5 7.5L18 6L16.5 5.5L18 5L18.5 3.5Z" fill="currentColor"/></svg>`;if(k==='wipe')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20H20"/><path d="M5.2 14.8L13.6 6.4C14.4 5.6 15.7 5.6 16.5 6.4L19.6 9.5C20.4 10.3 20.4 11.6 19.6 12.4L12 20H7.5L5.2 17.7C4.4 16.9 4.4 15.6 5.2 14.8Z"/><path d="M10.2 9.8L16.2 15.8"/></svg>`;if(k==='sweep')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 3.5L12.5 10.5"/><path d="M9.8 10.2L14.8 15.2L12.5 18.8C11.9 19.7 10.7 19.9 9.9 19.1L5.9 15.1C5.1 14.3 5.3 13.1 6.2 12.5L9.8 10.2Z"/><path d="M10.8 11.2L13.8 14.2"/><path d="M7.8 16.9L9.4 15.3"/><path d="M10.1 19.1L11.6 17.5"/></svg>`;if(k==='arrange')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8H21"/><path d="M5 8V19"/><path d="M19 8V19"/><path d="M5 13H19"/><path d="M9.5 10.5H14.5"/></svg>`;if(k==='trash')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7H20"/><path d="M9 7V4.8C9 4.1 9.5 3.5 10.2 3.5H13.8C14.5 3.5 15 4.1 15 4.8V7"/><path d="M6.2 7L7.2 19.2C7.3 20.2 8.1 21 9.1 21H14.9C15.9 21 16.7 20.2 16.8 19.2L17.8 7"/><path d="M10.3 11V17"/><path d="M13.7 11V17"/></svg>`;return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11.5V16.5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>`};
 const a4=document.getElementById('dutyA4Container');if(a4){const hi=a4.children[0]?.children[0];if(hi)hi.innerHTML=sfSvg('sparkles',84);[{id:'adminDutyChips_wipe',k:'wipe',c:'#007AFF'},{id:'adminDutyChips_sweep',k:'sweep',c:'#34C759'},{id:'adminDutyChips_arrange',k:'arrange',c:'#FF9500'},{id:'adminDutyChips_trash',k:'trash',c:'#FF3B30'}].forEach(it=>{const l=document.getElementById(it.id)?.previousElementSibling;if(l&&!l.dataset.sf){l.dataset.sf='1';l.style.display='flex';l.style.alignItems='center';l.style.gap='6px';l.insertAdjacentHTML('afterbegin',`<span style="color:${it.c};display:inline-flex;">${sfSvg(it.k,17)}</span>`)}})}
 window.downloadDutyRoster=async function(){if(typeof triggerHaptic==='function')triggerHaptic();const btn=document.getElementById('adminBtnExportDuty');if(btn){btn.style.opacity='0.5';btn.style.pointerEvents='none';btn.innerHTML='<span class="material-icons-round spin-anim" style="font-size:14px;">autorenew</span> Generating...'}const lg=typeof curLang!=='undefined'?curLang:'en',lTxt=({en:{gen:'Generating Image...',saved:'Duty Roster Saved!',fail:'Failed to generate image',day:'Day',sub:'2 Hijau · Student Allocation 2026'},bm:{gen:'Menjana Imej...',saved:'Jadual Disimpan!',fail:'Gagal menjana imej',day:'Hari',sub:'2 Hijau · Penempatan Murid 2026'},cn:{gen:'正在生成图片...',saved:'值日表已保存！',fail:'生成图片失败',day:'星期',sub:'2 Hijau · 2026年学生分班'}})[lg]||{gen:'Generating Image...',saved:'Duty Roster Saved!',fail:'Failed to generate image',day:'Day',sub:'2 Hijau · Student Allocation 2026'};if(window.showToast)window.showToast(lTxt.gen,'hourglass_top');try{const txt=(typeof uiText!=='undefined'&&uiText[lg])?uiText[lg]:{},daysKeys=['Monday','Tuesday','Wednesday','Thursday','Friday'],daysTrans={en:['Monday','Tuesday','Wednesday','Thursday','Friday'],bm:['Isnin','Selasa','Rabu','Khamis','Jumaat'],cn:['星期一','星期二','星期三','星期四','星期五']},currentDays=daysTrans[lg]||daysTrans.en,dutyRoot=(window.adminTempDuty&&window.adminTempDuty['Hijau'])?window.adminTempDuty['Hijau']:(window.dutyData&&window.dutyData['Hijau']?window.dutyData['Hijau']:{}),stuList=(window.adminTempStudents&&window.adminTempStudents.length)?window.adminTempStudents:(window.smkData||[]),emptyDay={wipe:[],sweep:[],arrange:[],trash:[]},container=document.getElementById('dutyA4Container');const hdr=container.children[0];if(hdr){if(hdr.children[0])hdr.children[0].innerHTML=sfSvg('sparkles',84);if(hdr.children[1]?.children[1])hdr.children[1].children[1].innerText=lTxt.sub}document.getElementById('a4Title').innerText=txt.dutyTitle||'Cleaning Duty Roster';const tHead=container.children[1]?.children[0];if(tHead){const cols=[{id:'a4Wipe',k:'wipe',t:txt.dutyWipe||'Wipe Whiteboard',cn:'擦白板',c:'#007AFF',bg:'rgba(0,122,255,0.12)'},{id:'a4Sweep',k:'sweep',t:txt.dutySweep||'Sweep Floor',cn:'扫地',c:'#34C759',bg:'rgba(52,199,89,0.12)'},{id:'a4Arrange',k:'arrange',t:txt.dutyArrange||'Arrange Desks',cn:'排桌椅',c:'#FF9500',bg:'rgba(255,149,0,0.12)'},{id:'a4Trash',k:'trash',t:txt.dutyTrash||'Empty Trash',cn:'丢垃圾',c:'#FF3B30',bg:'rgba(255,59,48,0.12)'}];if(tHead.children[0])tHead.children[0].innerText=lTxt.day;cols.forEach((col,idx)=>{const cell=tHead.children[idx+1];if(!cell)return;const ic=cell.querySelector('.sf-duty-ic');if(ic){ic.style.cssText=`width:104px;height:104px;border-radius:50%;background:${col.bg};color:${col.c};display:flex;align-items:center;justify-content:center;`;ic.innerHTML=sfSvg(col.k,52)}const lbl=document.getElementById(col.id);if(lbl){lbl.style.color='#1D1D1F';lbl.innerHTML=`${col.t}<br><span style="font-size:32px;font-weight:600;color:#8E8E93;">${col.cn}</span>`}})}let tableHTML='';daysKeys.forEach((dKey,i)=>{const duty=dutyRoot[dKey]||emptyDay,isLast=i===daysKeys.length-1,rowBorder=isLast?'':'border-bottom:3px solid #EAEAEF;',rowBg=(i%2===1)?'#FCFCFE':'#FFFFFF';const renderA4List=ids=>{if(!ids||!ids.length)return'<div style="color:rgba(60,60,67,0.22);font-weight:600;font-size:52px;display:flex;height:100%;align-items:center;justify-content:center;">&mdash;</div>';return'<div style="display:flex;flex-direction:column;justify-content:center;height:100%;gap:18px;">'+ids.map(id=>{const stu=stuList.find(s=>s.id===id);let nm=stu?stu.name:id,cn=(stu&&stu.cn&&stu.cn!=='-')?`<div style="font-size:33px;font-weight:600;color:#6E6E73;margin-top:4px;">${stu.cn}</div>`:'';return`<div style="background:#F5F5F7;border:2px solid rgba(0,0,0,0.04);border-radius:24px;padding:18px 22px;text-align:center;"><div style="font-size:41px;font-weight:700;color:#1D1D1F;line-height:1.18;letter-spacing:-0.02em;">${nm}</div>${cn}</div>`}).join('')+'</div>'};tableHTML+=`<div style="display:flex;flex:1;min-height:0;${rowBorder}background:${rowBg};"><div style="width:15%;padding:20px;border-right:3px solid #EAEAEF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:50px;color:#1D1D1F;letter-spacing:-0.02em;">${currentDays[i]}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.wipe)}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.sweep)}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.arrange)}</div><div style="flex:1;padding:22px 20px;">${renderA4List(duty.trash)}</div></div>`});document.getElementById('a4TableBody').innerHTML=tableHTML;const ukId=dutyRoot.unitKebersihan||'-';let ukName='-';if(ukId!=='-'){const stu=stuList.find(s=>s.id===ukId);if(stu){ukName=stu.name;if(stu.cn&&stu.cn!=='-')ukName+=` (${stu.cn})`}}document.getElementById('a4FooterNote').innerHTML=`<div style="display:inline-flex;align-items:center;gap:16px;background:rgba(255,59,48,0.09);border:2px solid rgba(255,59,48,0.2);color:#D70015;padding:16px 34px;border-radius:999px;font-size:40px;font-weight:700;"><span style="display:inline-flex;">${sfSvg('info',42)}</span><span>${(txt.dutyFooter||'If any problems, find ')+ukName}</span></div>`;await new Promise(r=>setTimeout(r,100));const canvas=await html2canvas(container,{scale:1,useCORS:true,backgroundColor:'#F5F5F7'});canvas.toBlob(async blob=>{const fileName='2_Hijau_Duty_Weekly_A4.png',file=new File([blob],fileName,{type:'image/png'});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:'2 Hijau Duty Roster',files:[file]})}catch(e){}}else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);if(window.showToast)window.showToast(lTxt.saved,'download_done')}if(btn){btn.style.opacity='1';btn.style.pointerEvents='auto';btn.innerHTML=`<span class="material-icons-round" style="font-size:14px;vertical-align:middle;">image</span> <span id="lblAdminExportDutyPng">${txt.adminExportDutyPng||'Export PNG'}</span>`}},'image/png')}catch(err){console.error(err);if(window.showToast)window.showToast(lTxt.fail,'error');if(btn){btn.style.opacity='1';btn.style.pointerEvents='auto';btn.innerHTML=`<span class="material-icons-round" style="font-size:14px;vertical-align:middle;">image</span> <span id="lblAdminExportDutyPng">${uiText[curLang]?.adminExportDutyPng||'Export PNG'}</span>`}}};
