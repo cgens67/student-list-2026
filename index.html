@@ -5265,7 +5265,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 
 <script>
 (function () {
-  // 0. Coach Marks CSS Fix + UI Tweaks
+  // 0. Coach Marks Fix + Sleek Single-Line Statistics Header Controls
   const patchStyle = document.createElement('style');
   patchStyle.textContent = `
     body.coach-active .action-row { z-index: auto !important; animation: none !important; transform: none !important; opacity: 1 !important; }
@@ -5279,10 +5279,37 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     }
     body.coach-active:not([data-theme="dark"]) .coach-highlight { background: #FFFFFF !important; }
     body.coach-active[data-theme="dark"] .coach-highlight { background: #2C2C2E !important; }
+
+    #statsControls .seg-control { width: 100%; display: flex; }
+    #statsControls .seg-btn {
+      flex: 1 1 0; min-width: 0; white-space: nowrap !important; overflow: hidden;
+      text-overflow: ellipsis; padding: 7px 6px !important; font-size: 12px !important;
+    }
+    #statsHeadTools {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      display: flex; align-items: center; gap: 6px; z-index: 3;
+    }
+    #statsHeadTools .sort-toggle {
+      width: 30px !important; height: 30px !important; margin: 0 !important;
+      border-radius: 50% !important; border: none !important;
+      background: rgba(118,118,128,0.16) !important; color: var(--ios-text-sec) !important;
+      box-shadow: none !important;
+    }
+    #statsHeadTools .sort-toggle .material-icons-round { font-size: 17px !important; }
+    #statsCard .m-head { padding-left: 84px !important; padding-right: 54px !important; }
+    @media (min-width: 768px) {
+      #statsHeadTools { left: auto; right: 14px; }
+      #statsHeadTools .sort-toggle {
+        width: 26px !important; height: 26px !important; border-radius: 6px !important;
+        background: rgba(118,118,128,0.12) !important;
+      }
+      #statsCard .m-head { padding-left: 76px !important; padding-right: 76px !important; }
+      #statsControls .seg-btn { font-size: 13px !important; padding: 6px 10px !important; }
+    }
   `;
   document.head.appendChild(patchStyle);
 
-  // 1. Update Website Title (2027) & Labels ("Previous Class" + "Previous 2025 Class")
+  // 1. Title (2027) & Labels ("Previous Class" + "Previous 2025 Class")
   document.title = 'Student Allocation List 2027';
   if (typeof uiText !== 'undefined') {
     if (uiText.en) {
@@ -5339,10 +5366,17 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     c25Wrap.insertAdjacentHTML('afterend', `<div style="margin-bottom:20px;"><span class="filter-heading anim-text-change" id="labelOld2025">Previous 2025 Class</span><div class="scroll-row" id="chipContOld2025"></div></div>`);
   }
 
-  // Inject "2025 Class" button into Statistics Segmented Control
+  // Inject "2025 Class" tab & move Sort / View toggle buttons into Stats Header
   const stCtrl = document.querySelector('#statsControls .seg-control');
   if (stCtrl && !document.getElementById('btnStatOld2025')) {
     stCtrl.insertAdjacentHTML('beforeend', `<button class="seg-btn" id="btnStatOld2025" onclick="window.switchStat('old2025')"><span class="anim-text-change" id="txtStatOld2025">2025 Class</span></button>`);
+  }
+  const stHead = document.querySelector('#statsCard .m-head'), stControls = document.getElementById('statsControls');
+  if (stHead && stControls && !document.getElementById('statsHeadTools')) {
+    const tools = document.createElement('div');
+    tools.id = 'statsHeadTools';
+    stControls.querySelectorAll('.sort-toggle').forEach(btn => tools.appendChild(btn));
+    stHead.appendChild(tools);
   }
 
   // Inject "Previous 2025 Class" input into Admin Student Form
@@ -5365,7 +5399,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     `);
   }
 
-  // Inject 5 New Admin Settings right after Force Welcome Guide & Coach Marks
+  // Inject 5 New Admin Settings
   const fcCont = document.getElementById('adminForceCoachDropdown')?.closest('.custom-select-container');
   const makeYesNoDrop = (idPrefix, labelId, labelText) => `
     <p id="${labelId}" style="font-size:13px; color:var(--ios-text); margin:10px 0 4px;">${labelText}</p>
@@ -5439,8 +5473,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 
   window.getClassConfigs = function () {
     const rawCfg = (window.globalSettings && Array.isArray(window.globalSettings.classConfig) && window.globalSettings.classConfig.length > 0)
-      ? window.globalSettings.classConfig
-      : window.defaultClassConfig;
+      ? window.globalSettings.classConfig : window.defaultClassConfig;
     const sortFn = (a, b) => (fOrd(a) - fOrd(b)) || ((Number(a.rank) || 99) - (Number(b.rank) || 99));
     if (window.globalSettings && window.globalSettings.autoClassPattern === 'false') return [...rawCfg].sort(sortFn);
     const data = window.smkData || [];
@@ -5513,9 +5546,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     const hideStf = hideStaffGlobal || hideStaffGuest;
 
     const stfRow = document.querySelector('#nmDirGrp [onclick*="openStaffModal"]');
-    const mgBtn = document.getElementById('nmGamesBtn');
-    const mgSub = document.getElementById('nmGamesSub');
-    const dirGrp = document.getElementById('nmDirGrp');
+    const mgBtn = document.getElementById('nmGamesBtn'), mgSub = document.getElementById('nmGamesSub'), dirGrp = document.getElementById('nmDirGrp');
     if (stfRow) stfRow.style.display = hideStf ? 'none' : 'flex';
     if (mgBtn) mgBtn.style.display = hideMG ? 'none' : 'flex';
     if (mgSub && hideMG) mgSub.classList.remove('open');
@@ -5543,7 +5574,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   const _origApplyGlobal = window.applyGlobalSettings;
   window.applyGlobalSettings = function () {
     if (_origApplyGlobal) _origApplyGlobal();
-    // Auto-upgrade old 2026 About title if still default
     const abt = window.globalSettings?.aboutData;
     if (abt && (!abt.title || abt.title === 'Student Allocation List 2026')) {
       const cloned = Object.assign({}, abt, { title: 'Student Allocation List 2027' });
@@ -5578,11 +5608,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     syncMenuExtraVisibility();
   };
 
-  // Export & Import Admin Settings support for the 5 new keys
-  const _origExpSet = window.exportAdminSettings;
   window.exportAdminSettings = function () {
-    const _oBlob = window.Blob;
-    const origFn = _origExpSet;
     const ex = window.getAdminExtraSettings();
     const cfg = {
       theme: document.getElementById('adminThemeDropdown')?.getAttribute('data-value') || 'dynamic',
@@ -5624,10 +5650,62 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     if (window.showToast) window.showToast('Settings Exported!', 'download_done');
   };
 
-  // 4. Auto-Populate Class Names & Rankings + Admin "2027 Classes | 2026 Classes"
+  // 4. Admin -> Classes Tab ("2027 Classes" vs "2026 Classes") + Fixed Custom Color Picker
   window.adminClassYearMode = '2027';
   const get2026ClassNames = () => ['2 Biru', '2 Hijau', '2 Kuning', '2 Merah', '2 Perang', '2 Ungu'];
   const getActiveDutyKey = () => (window.adminClassYearMode === '2026') ? 'Hijau' : '3 Hijau';
+
+  const getClsColorHex = (clsName) => {
+    const p = parseCls(clsName, false);
+    if (p && CLS_MASTER[p.code]) return isDark ? CLS_MASTER[p.code].darkColor : CLS_MASTER[p.code].color;
+    return window.getClassColor ? window.getClassColor(clsName) : '#007AFF';
+  };
+
+  const updateNoticeColorUI = (clsName) => {
+    const col = window._adminNoticeColorVal || '#FF9500';
+    const isFollow = col === 'follow_class';
+    const dispCol = isFollow ? getClsColorHex(clsName) : col;
+    const sw = document.getElementById('adminNoticeSwatchBtn');
+    const fb = document.getElementById('adminNoticeFollowBtn');
+    const tx = document.getElementById('adminNoticeHexTxt');
+    if (sw) sw.style.background = dispCol;
+    if (tx) tx.innerText = isFollow ? 'Auto' : dispCol;
+    if (fb) {
+      fb.style.background = isFollow ? 'var(--ios-blue)' : 'var(--ios-card)';
+      fb.style.color = isFollow ? '#fff' : 'var(--ios-text)';
+      fb.style.borderColor = isFollow ? 'transparent' : 'var(--chip-border)';
+    }
+  };
+
+  window.openNoticeColorPicker = function () {
+    const clsRaw = document.getElementById('adminTClassDropdown')?.getAttribute('data-value') || '3 Biru';
+    const initCol = (window._adminNoticeColorVal === 'follow_class') ? getClsColorHex(clsRaw) : (window._adminNoticeColorVal || '#FF9500');
+    window.openUiColorPicker(initCol, (hex) => {
+      window._adminNoticeColorVal = hex;
+      updateNoticeColorUI(clsRaw);
+    });
+  };
+
+  window.toggleNoticeFollowClass = function () {
+    const clsRaw = document.getElementById('adminTClassDropdown')?.getAttribute('data-value') || '3 Biru';
+    window._adminNoticeColorVal = (window._adminNoticeColorVal === 'follow_class') ? getClsColorHex(clsRaw) : 'follow_class';
+    updateNoticeColorUI(clsRaw);
+  };
+
+  const resolveClassStorageKeys = (clsRaw) => {
+    const shortCls = String(clsRaw || '').replace(/^(PB|\d+)\s+/i, '').trim();
+    if (window.adminClassYearMode === '2026') {
+      const hasT2 = window.adminTempTeachers[clsRaw] && (window.adminTempTeachers[clsRaw].g || window.adminTempTeachers[clsRaw].p);
+      const hasTShort = window.adminTempTeachers[shortCls] && (window.adminTempTeachers[shortCls].g || window.adminTempTeachers[shortCls].p);
+      const tKey = hasT2 ? clsRaw : (hasTShort ? shortCls : (window.adminTempTeachers[clsRaw] ? clsRaw : shortCls));
+
+      const hasN2 = window.adminTempNotices[clsRaw] && (typeof window.adminTempNotices[clsRaw] === 'string' ? window.adminTempNotices[clsRaw].trim() : window.adminTempNotices[clsRaw].text?.trim());
+      const hasNShort = window.adminTempNotices[shortCls] && (typeof window.adminTempNotices[shortCls] === 'string' ? window.adminTempNotices[shortCls].trim() : window.adminTempNotices[shortCls].text?.trim());
+      const nKey = hasN2 ? clsRaw : (hasNShort ? shortCls : (window.adminTempNotices[clsRaw] ? clsRaw : shortCls));
+      return { tKey, nKey };
+    }
+    return { tKey: clsRaw, nKey: clsRaw };
+  };
 
   window.switchAdminClassYear = function (yr) {
     window.adminClassYearMode = yr;
@@ -5647,16 +5725,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
         window.selectOption('adminTClassDropdown', firstL, firstL, 'adminTClassHeader', 'loadAdminTeacherForm');
       }
     }
-  };
-
-  const resolveClassStorageKeys = (clsRaw) => {
-    const shortCls = window.getShortClassName ? window.getShortClassName(clsRaw) : clsRaw.replace(/^\d+\s+/, '');
-    if (window.adminClassYearMode === '2026') {
-      const tKey = window.adminTempTeachers[clsRaw] ? clsRaw : (window.adminTempTeachers[shortCls] ? shortCls : shortCls);
-      const nKey = window.adminTempNotices[clsRaw] ? clsRaw : (window.adminTempNotices[shortCls] ? shortCls : shortCls);
-      return { tKey, nKey };
-    }
-    return { tKey: clsRaw, nKey: clsRaw };
   };
 
   const ensureDutyBucket = (dKey) => {
@@ -5733,16 +5801,21 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   window.exportDutyJSON = function () {
     const dKey = getActiveDutyKey(), target = window.adminTempDuty?.[dKey];
     if (!target || Object.keys(target).length === 0) { if (window.showToast) window.showToast('No duty data to export.', 'error_outline'); return; }
-    const payload = { [dKey]: target };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ [dKey]: target }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = `duty_roster_${dKey.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     if (window.showToast) window.showToast('Exported JSON', 'download_done');
   };
 
-  const _origLoadTeacher = window.loadAdminTeacherForm;
   window.loadAdminTeacherForm = function () {
+    // Ensure v2 color swatch + Follow Class button UI is present
+    const lblCol = document.getElementById('lblAdminNoticeColor');
+    if (lblCol && lblCol.parentElement && !lblCol.parentElement.dataset.v2) {
+      lblCol.parentElement.dataset.v2 = '1';
+      lblCol.parentElement.innerHTML = `<label id='lblAdminNoticeColor' style='font-size:12px;font-weight:bold;color:var(--ios-text-sec);'>Notice Color</label><div style='display:flex;align-items:center;gap:6px;margin-top:4px;height:40px;'><button type='button' id='adminNoticeSwatchBtn' onclick='window.openNoticeColorPicker()' style='width:38px;height:38px;border-radius:10px;border:2px solid var(--glass-border);box-shadow:var(--chip-shadow);cursor:pointer;flex-shrink:0;'></button><span id='adminNoticeHexTxt' style='display:none;'></span><button type='button' id='adminNoticeFollowBtn' onclick='window.toggleNoticeFollowClass()' style='flex:1;height:38px;border-radius:10px;border:1px solid var(--chip-border);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;padding:0 8px;'><span class='material-icons-round' style='font-size:15px;'>auto_awesome</span> Follow Class</button></div>`;
+    }
+
     const clsRaw = document.getElementById('adminTClassDropdown')?.getAttribute('data-value') || '3 Biru';
     const { tKey, nKey } = resolveClassStorageKeys(clsRaw);
     const dutySec = document.getElementById('adminDutySection');
@@ -5752,8 +5825,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
         const dLbl = dutySec.querySelector('label');
         if (dLbl) dLbl.innerText = `Cleaning Duty (${clsRaw})`;
       }
-      const dKey = getActiveDutyKey();
-      const dData = ensureDutyBucket(dKey);
+      const dKey = getActiveDutyKey(), dData = ensureDutyBucket(dKey);
       window.renderAdminDutyDropdowns();
       const ukId = dData.unitKebersihan || '-';
       let ukName = '- None -';
@@ -5763,6 +5835,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     } else if (dutySec) {
       dutySec.style.display = 'none';
     }
+
     const tData = window.adminTempTeachers[tKey] || { g: '', p: '' };
     const noticeData = window.adminTempNotices[nKey] || '';
     document.getElementById('adminTg').value = tData.g || '';
@@ -5780,8 +5853,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       window._adminNoticeColorVal = '#FF9500';
       window.selectOption('adminNoticeStyleDropdown', 'soft', 'Soft (Default)', 'adminNoticeStyleHeader');
     }
-    const sw = document.getElementById('adminNoticeSwatchBtn');
-    if (sw) sw.style.background = (window._adminNoticeColorVal === 'follow_class') ? (window.getClassColor ? window.getClassColor(clsRaw) : '#007AFF') : window._adminNoticeColorVal;
+    updateNoticeColorUI(clsRaw);
   };
 
   window.adminApplyTeacher = function () {
@@ -5789,9 +5861,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     const { tKey, nKey } = resolveClassStorageKeys(clsRaw);
     window.adminTempTeachers[tKey] = { g: document.getElementById('adminTg').value.trim(), p: document.getElementById('adminTp').value.trim() };
     if (clsRaw.toLowerCase().includes('hijau')) {
-      const dKey = getActiveDutyKey();
-      const dData = ensureDutyBucket(dKey);
-      const ukDrop = document.getElementById('adminUkDropdown');
+      const dData = ensureDutyBucket(getActiveDutyKey()), ukDrop = document.getElementById('adminUkDropdown');
       dData.unitKebersihan = ukDrop ? ukDrop.getAttribute('data-value') : '-';
     }
     window.adminTempNotices[nKey] = {
@@ -5917,7 +5987,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   window.openAdminPanel = function () {
     if (_origOpenAdmin) _origOpenAdmin();
     window.autoPopulateConfigs(window.adminTempStudents, { fromImport: true });
-    // Populate 5 new Admin settings dropdowns
     const yn = (v) => v === 'true' ? (uiText[curLang]?.optUpdateYes || 'Yes') : (uiText[curLang]?.optUpdateNo || 'No');
     const setYN = (prefix, val) => {
       const v = val === 'true' ? 'true' : 'false';
@@ -5969,7 +6038,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     window.refreshAdminStudentDropdown(newId);
   };
 
-  // 5. Coach Marks Fixed (skips hidden elements & won't jump unnecessarily)
+  // 5. Coach Marks Fixed (skips hidden items & lifts out of .action-row)
   window.nextCoachStep = function () {
     document.querySelectorAll('.coach-highlight').forEach(el => {
       el.classList.remove('coach-highlight');
@@ -6112,7 +6181,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     else context = currentClass;
     if (count === 0) context = '';
 
-    const subEl = document.getElementById('labelStatsSub'), sortToggles = document.querySelectorAll('#statsControls .sort-toggle'), totalCountEl = document.getElementById('statsTotalCount');
+    const subEl = document.getElementById('labelStatsSub'), sortToggles = document.querySelectorAll('#statsCard .sort-toggle'), totalCountEl = document.getElementById('statsTotalCount');
     if (totalCountEl) totalCountEl.innerText = count;
     const listContainer = document.getElementById('statsListContainer');
 
@@ -6221,39 +6290,28 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   window.fetchLiveEHadir = async function (cls) {
     const pickY = document.getElementById('ehPickY')?.value, pickM = document.getElementById('ehPickM')?.value, pickD = document.getElementById('ehPickD')?.value;
     const pickedDate = (pickY && pickM && pickD) ? `${pickY}-${String(pickM).padStart(2, '0')}-${String(pickD).padStart(2, '0')}` : null;
-    const btnTxt = document.getElementById('ehDateBtnTxt')?.innerText || '';
     const todayKL = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
-
-    // Intercept window.getClassConfigs temporarily for E-Datang before Jan 4, 2027
     const checkDate = pickedDate || todayKL;
+
     if (checkDate < '2027-01-04' && _origFetchEHadir) {
-      const prevGetCfgs = window.getClassConfigs;
-      const prevSmk = window.smkData;
-      // Map Form 3 tabs to Form 2 (2026) during 2026 school year (up to Jan 3, 2027)
+      const prevGetCfgs = window.getClassConfigs, prevSmk = window.smkData;
       let mappedCls = cls;
-      if (checkDate >= '2026-01-11' && /^3\s+/i.test(String(cls || ''))) {
-        mappedCls = cls.replace(/^3\s+/i, '2 ');
-      }
+      if (checkDate >= '2026-01-11' && /^3\s+/i.test(String(cls || ''))) mappedCls = cls.replace(/^3\s+/i, '2 ');
       window.getClassConfigs = function () {
         return ['Biru', 'Hijau', 'Kuning', 'Merah', 'Perang', 'Ungu'].map((nm, i) => ({
           form: '2', name: nm, rank: i + 1, color: CLS_MASTER[nm.charAt(0)].color, darkColor: CLS_MASTER[nm.charAt(0)].darkColor, code: nm.charAt(0)
         }));
       };
-      // If looking at 2025 dates, ensure oldClass points to 2025 Form 1 class
       if (checkDate < '2026-01-11' && Array.isArray(prevSmk)) {
         window.smkData = prevSmk.map(s => Object.assign({}, s, { oldClass: s.oldClass2025 || s.oldClass }));
       }
-      try {
-        return await _origFetchEHadir(mappedCls);
-      } finally {
-        window.getClassConfigs = prevGetCfgs;
-        window.smkData = prevSmk;
-      }
+      try { return await _origFetchEHadir(mappedCls); }
+      finally { window.getClassConfigs = prevGetCfgs; window.smkData = prevSmk; }
     }
     return _origFetchEHadir ? _origFetchEHadir(cls) : undefined;
   };
 
-  // 8. Filter Chips, Modal, Context Menu, and List Rendering
+  // 8. Filter Chips, Modal, Language & List Rendering
   const _origInitChips = window.initFilterChips || (typeof initFilterChips === 'function' ? initFilterChips : null);
   window.initFilterChips = initFilterChips = function () {
     if (_origInitChips) _origInitChips();
