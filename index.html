@@ -5265,18 +5265,45 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 
 <script>
 (function () {
+  // 1. Update Labels: "Previous Class" (2026) & "Previous 2025 Class" (2025)
   if (typeof uiText !== 'undefined') {
-    if (uiText.en) uiText.en.label2025 = 'Previous Class';
-    if (uiText.cn) uiText.cn.label2025 = '原班级';
+    if (uiText.en) { uiText.en.label2025 = 'Previous Class'; uiText.en.mLabelOld = 'Previous Class'; uiText.en.labelOld2025 = 'Previous 2025 Class'; uiText.en.mLabelOld2025 = 'Previous 2025 Class'; }
+    if (uiText.bm) { uiText.bm.label2025 = 'Kelas Terdahulu'; uiText.bm.mLabelOld = 'Kelas Terdahulu'; uiText.bm.labelOld2025 = 'Kelas 2025 Terdahulu'; uiText.bm.mLabelOld2025 = 'Kelas 2025 Terdahulu'; }
+    if (uiText.cn) { uiText.cn.label2025 = '原班级'; uiText.cn.mLabelOld = '原班级'; uiText.cn.labelOld2025 = '2025 原班级'; uiText.cn.mLabelOld2025 = '2025 原班级'; }
   }
-  if (typeof curLang !== 'undefined' && curLang === 'en') {
-    const l25 = document.getElementById('label2025');
-    if (l25) l25.innerText = 'Previous Class';
-    const mlo = document.getElementById('mLabelOld');
-    if (mlo) mlo.innerText = 'Previous Class';
+  const syncOldLabels = () => {
+    const t = (typeof uiText !== 'undefined' && uiText[curLang]) ? uiText[curLang] : { label2025: 'Previous Class', mLabelOld: 'Previous Class', labelOld2025: 'Previous 2025 Class', mLabelOld2025: 'Previous 2025 Class' };
+    const l25 = document.getElementById('label2025'); if (l25) l25.innerText = t.label2025;
+    const mlo = document.getElementById('mLabelOld'); if (mlo) mlo.innerText = t.mLabelOld;
+    const lo25 = document.getElementById('labelOld2025'); if (lo25) lo25.innerText = t.labelOld2025;
+    const mlo25 = document.getElementById('mLabelOld2025'); if (mlo25) mlo25.innerText = t.mLabelOld2025;
+  };
+  syncOldLabels();
+
+  // Inject "Previous 2025 Class" row into Student Modal
+  const mOldItem = document.getElementById('mOld')?.parentElement;
+  if (mOldItem && !document.getElementById('mOld2025Row')) {
+    mOldItem.insertAdjacentHTML('afterend', `<div class="info-item" id="mOld2025Row"><span class="m-label anim-text-change" id="mLabelOld2025">Previous 2025 Class</span><span class="m-val" id="mOld2025">-</span></div>`);
   }
 
-  // Master class names & rankings: B=1, H=2, K=3, M=4, P=5, U=6
+  // Inject "Previous 2025 Class" filter row into Filter Drawer
+  if (typeof filterState !== 'undefined' && filterState.old2025 === undefined) filterState.old2025 = '';
+  const c25Wrap = document.getElementById('chipCont2025')?.parentElement;
+  if (c25Wrap && !document.getElementById('chipContOld2025')) {
+    c25Wrap.insertAdjacentHTML('afterend', `<div style="margin-bottom:20px;"><span class="filter-heading anim-text-change" id="labelOld2025">Previous 2025 Class</span><div class="scroll-row" id="chipContOld2025"></div></div>`);
+  }
+
+  // Inject "Previous 2025 Class" input into Admin Student Form
+  const admOldEl = document.getElementById('adminStOld');
+  if (admOldEl) {
+    admOldEl.placeholder = 'Previous Class (e.g. 2B)';
+    if (!document.getElementById('adminStOld2025')) {
+      admOldEl.insertAdjacentHTML('afterend', `<input type="text" id="adminStOld2025" placeholder="Previous 2025 Class (e.g. 1B)" class="admin-input">`);
+    }
+  }
+  syncOldLabels();
+
+  // 2. Default to Form 3 + Master Rankings (B=1, H=2, K=3, M=4, P=5, U=6)
   const CLS_MASTER = {
     B: { name: 'Biru',   rank: 1, code: 'B', color: '#007AFF', darkColor: '#32ADE6' },
     H: { name: 'Hijau',  rank: 2, code: 'H', color: '#34C759', darkColor: '#32D74B' },
@@ -5287,8 +5314,17 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   };
   const NAME_TO_CODE = { BIRU: 'B', HIJAU: 'H', KUNING: 'K', MERAH: 'M', PERANG: 'P', UNGU: 'U', B: 'B', H: 'H', K: 'K', M: 'M', P: 'P', U: 'U' };
 
+  window.defaultClassConfig = [
+    { form: '3', name: 'Biru',   rank: 1, color: '#007AFF', darkColor: '#32ADE6', code: 'B' },
+    { form: '3', name: 'Hijau',  rank: 2, color: '#34C759', darkColor: '#32D74B', code: 'H' },
+    { form: '3', name: 'Kuning', rank: 3, color: '#FF9500', darkColor: '#FFD60A', code: 'K' },
+    { form: '3', name: 'Merah',  rank: 4, color: '#FF3B30', darkColor: '#FF6961', code: 'M' },
+    { form: '3', name: 'Perang', rank: 5, color: '#A2845E', darkColor: '#C9A67D', code: 'P' },
+    { form: '3', name: 'Ungu',   rank: 6, color: '#AF52DE', darkColor: '#DA8FFF', code: 'U' }
+  ];
+
   const fOrd = (c) => {
-    const f = (c && c.form !== undefined ? String(c.form).trim() : '2').toUpperCase();
+    const f = (c && c.form !== undefined ? String(c.form).trim() : '3').toUpperCase();
     if (f === 'PB' || f === 'PERALIHAN' || (c && c.name && c.name.toUpperCase() === 'PB')) return 0;
     const n = parseInt(f, 10);
     return isNaN(n) ? 99 : n;
@@ -5311,43 +5347,36 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       }
       return null;
     }
-    if (!strict && NAME_TO_CODE[s]) return Object.assign({ form: '2' }, CLS_MASTER[NAME_TO_CODE[s]]);
+    if (!strict && NAME_TO_CODE[s]) return Object.assign({ form: '3' }, CLS_MASTER[NAME_TO_CODE[s]]);
     return null;
   };
 
+  // Derive active classes from smkData so old Form 2 tabs disappear automatically
   window.getClassConfigs = function () {
-    const baseRaw = (window.globalSettings && Array.isArray(window.globalSettings.classConfig) && window.globalSettings.classConfig.length > 0)
+    const rawCfg = (window.globalSettings && Array.isArray(window.globalSettings.classConfig) && window.globalSettings.classConfig.length > 0)
       ? window.globalSettings.classConfig
       : window.defaultClassConfig;
-    const base = baseRaw.map(c => {
-      const cd = (c.code || c.name?.charAt(0) || '').toUpperCase();
-      const rk = CLS_MASTER[cd]?.rank || (Number(c.rank) || 99);
-      return Object.assign({}, c, { rank: (Number(c.rank) && Number(c.rank) < 99) ? Number(c.rank) : rk });
-    });
-    if (window.globalSettings && window.globalSettings.autoClassPattern === 'false') {
-      return [...base].sort((a, b) => (fOrd(a) - fOrd(b)) || ((Number(a.rank) || 99) - (Number(b.rank) || 99)));
-    }
+    const sortFn = (a, b) => (fOrd(a) - fOrd(b)) || ((Number(a.rank) || 99) - (Number(b.rank) || 99));
+    if (window.globalSettings && window.globalSettings.autoClassPattern === 'false') return [...rawCfg].sort(sortFn);
     const data = window.smkData || [];
-    if (!data.length) return [...base].sort((a, b) => (fOrd(a) - fOrd(b)) || ((Number(a.rank) || 99) - (Number(b.rank) || 99)));
-    const seen = new Set(), out = [...base];
-    out.forEach(c => {
-      const fm = (c.form !== undefined ? String(c.form).trim() : '2').toUpperCase();
+    if (!data.length) return [...rawCfg].sort(sortFn);
+    const tplMap = {};
+    rawCfg.forEach(c => {
+      const fm = (c.form !== undefined ? String(c.form).trim() : '3').toUpperCase();
       const cd = (c.code || c.name?.charAt(0) || '').toUpperCase();
-      seen.add(`${fm} ${String(c.name || '').toUpperCase()}`);
-      seen.add(`${fm}${cd}`);
-      if (c._raw) seen.add(c._raw.toUpperCase());
+      if (cd) tplMap[cd] = c;
+      tplMap[`${fm}|${String(c.name || '').toUpperCase()}`] = c;
     });
+    const outMap = new Map();
     data.forEach(st => {
       const p = parseCls(st.newClass, false);
       if (!p) return;
-      const k1 = `${p.form.toUpperCase()} ${p.name.toUpperCase()}`, k2 = `${p.form.toUpperCase()}${p.code.toUpperCase()}`;
-      if (seen.has(k1) || seen.has(k2) || (p._raw && seen.has(p._raw.toUpperCase()))) return;
-      seen.add(k1); seen.add(k2);
-      if (p._raw) seen.add(p._raw.toUpperCase());
-      const tpl = out.find(x => x.name.toUpperCase() === p.name.toUpperCase() || (x.code || '').toUpperCase() === p.code.toUpperCase());
-      out.push(Object.assign({}, p, tpl ? { color: tpl.color, darkColor: tpl.darkColor || tpl.color, rank: CLS_MASTER[p.code]?.rank || Number(tpl.rank) || p.rank } : {}, { _auto: true }));
+      const k = `${p.form.toUpperCase()}|${p.name.toUpperCase()}`;
+      if (outMap.has(k)) return;
+      const tpl = tplMap[k] || tplMap[p.code.toUpperCase()];
+      outMap.set(k, Object.assign({}, p, tpl ? { color: tpl.color, darkColor: tpl.darkColor || tpl.color, rank: CLS_MASTER[p.code]?.rank || Number(tpl.rank) || p.rank } : {}));
     });
-    return out.sort((a, b) => (fOrd(a) - fOrd(b)) || ((Number(a.rank) || 99) - (Number(b.rank) || 99)));
+    return (outMap.size > 0 ? Array.from(outMap.values()) : [...rawCfg]).sort(sortFn);
   };
 
   window.getClassRank = function (clsStr) {
@@ -5374,28 +5403,22 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     return window.getClassRank(oldC);
   };
 
+  // Auto-fill Class Names & Rankings + Previous Class Rankings
   window.autoPopulateConfigs = function (students, opts = {}) {
     const list = Array.isArray(students) ? students : [];
     const existing = Array.isArray(window.adminTempClassConfig) && window.adminTempClassConfig.length ? window.adminTempClassConfig : window.getClassConfigs();
     const tplByCode = {};
     existing.forEach(c => {
       const cd = (c.code || c.name?.charAt(0) || '').toUpperCase();
-      const fm = (c.form !== undefined ? String(c.form).trim() : '2').toUpperCase();
+      const fm = (c.form !== undefined ? String(c.form).trim() : '3').toUpperCase();
       if (cd) tplByCode[cd] = c;
       tplByCode[`${fm}|${String(c.name || '').toUpperCase()}`] = c;
     });
     const clsMap = new Map();
-    if (!opts.fromImport) {
-      existing.forEach(c => {
-        const fm = (c.form !== undefined ? String(c.form).trim() : '2').toUpperCase();
-        const k = `${fm}|${String(c.name || '').toUpperCase()}`;
-        clsMap.set(k, Object.assign({}, c, { rank: CLS_MASTER[(c.code || c.name?.charAt(0) || '').toUpperCase()]?.rank || Number(c.rank) || 99 }));
-      });
-    }
     list.forEach(st => {
       const p = parseCls(st.newClass, false);
       if (!p) return;
-      const fm = p.form.toUpperCase(), k = `${fm}|${p.name.toUpperCase()}`;
+      const k = `${p.form.toUpperCase()}|${p.name.toUpperCase()}`;
       if (clsMap.has(k)) return;
       const prev = tplByCode[k] || tplByCode[p.code.toUpperCase()];
       clsMap.set(k, { form: p.form, name: p.name, rank: p.rank, color: prev?.color || p.color, darkColor: prev?.darkColor || p.darkColor, code: p.code, _raw: p._raw });
@@ -5408,8 +5431,8 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     const oldMap = new Map();
     if (!opts.fromImport && Array.isArray(window.adminTempOldClassConfig)) {
       window.adminTempOldClassConfig.forEach(o => {
-        const nm = String(o.name || '').trim().toUpperCase();
-        if (nm) oldMap.set(nm, { name: nm, rank: Number(o.rank) || 99 });
+        const nm = String(o.name || '').trim().toUpperCase(), p = parseCls(nm, true);
+        if (nm && p) oldMap.set(nm, { name: nm, rank: p.rank });
       });
     }
     list.forEach(st => {
@@ -5427,7 +5450,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   };
 
   window.autoDetectOldClasses = function () {
-    window.autoPopulateConfigs(window.adminTempStudents || window.smkData || [], { fromImport: false });
+    window.autoPopulateConfigs(window.adminTempStudents || window.smkData || [], { fromImport: true });
     if (window.showToast) window.showToast('Classes & rankings auto-filled!', 'auto_awesome');
   };
 
@@ -5449,17 +5472,17 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
           const m = up.match(/^(PB|\d+)\s*(.+)$/);
           if (m) {
             const fm = m[1], p = parseCls(up, false);
-            if (p && (_autoPat || _baseCfgs.some(c => (c.form !== undefined ? String(c.form).trim() : '2').toUpperCase() === fm && c.name.toUpperCase() === p.name.toUpperCase()))) {
+            if (p && (_autoPat || _baseCfgs.some(c => (c.form !== undefined ? String(c.form).trim() : '3').toUpperCase() === fm && c.name.toUpperCase() === p.name.toUpperCase()))) {
               return `${fm} ${p.name.toUpperCase()}`;
             }
           }
           return up;
         };
         const _prevAll = [...(window.adminTempStudents || []), ...(window.smkData || [])];
-        const _prevExact = new Map(), _prevId = new Map(), _prevNm = new Map();
+        const _prevId = new Map(), _prevNm = new Map();
         _prevAll.forEach(p => {
-          const k = String(p.id || '').replace(/\u200B/g, '').trim(), nc = _mapImpCls(p.newClass);
-          if (k && k !== '-') { _prevId.set(k, p); _prevExact.set(k + '|' + nc, p); }
+          const k = String(p.id || '').replace(/\u200B/g, '').trim();
+          if (k && k !== '-') _prevId.set(k, p);
           if (p.name) _prevNm.set(p.name.trim().toUpperCase(), p);
         });
         let _uBlank = 0;
@@ -5467,14 +5490,21 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
           let sid = String(st.id || '').replace(/\u200B/g, '').trim();
           if (!sid || sid === '-') sid = '-' + '\u200B'.repeat(_uBlank++);
           const _nm = String(st.name || st.fullname || st.student_name || '').trim().toUpperCase();
-          const _nc = _mapImpCls(st.newClass || st.class || st.form);
-          const _pvId = _prevId.get(sid) || _prevNm.get(_nm) || {};
-          const _pvEx = _prevExact.get(sid + '|' + _nc) || {};
+          const _pv = _prevId.get(sid) || _prevNm.get(_nm) || {};
           const _pk = (a, b) => (a && a !== '-') ? a : ((b && b !== '-') ? b : '-');
-          return { id: sid, name: _nm, cn: _pk(st.cn || st.cname || st.chinese_name, _pvId.cn), oldClass: _pk(st.oldClass || st.last_class || st.prev_class, _pvEx.oldClass), newClass: _nc, sch: _pk(st.sch || st.primary_school || st.srjk, _pvId.sch), moe: _pk(st.moe, _pvId.moe) };
+          return {
+            id: sid,
+            name: _nm,
+            cn: _pk(st.cn || st.cname || st.chinese_name, _pv.cn),
+            oldClass: _pk(st.oldClass || st.last_class || st.prev_class, _pv.oldClass),
+            oldClass2025: _pk(st.oldClass2025 || st.class2025, _pv.oldClass2025),
+            newClass: _mapImpCls(st.newClass || st.class || st.form),
+            sch: _pk(st.sch || st.primary_school || st.srjk, _pv.sch),
+            moe: _pk(st.moe, _pv.moe)
+          };
         });
         window.autoPopulateConfigs(window.adminTempStudents, { fromImport: true });
-        window.refreshAdminStudentDropdown(-1);
+        window.refreshAdminStudentDropdown('NEW');
         if (window.showToast) window.showToast(uiText[curLang]?.adminImportSuccess || 'Students & Classes Imported!', 'check_circle');
       } catch (err) {
         alert('Error parsing JSON file.');
@@ -5488,175 +5518,109 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   const _origOpenAdmin = window.openAdminPanel;
   window.openAdminPanel = function () {
     if (_origOpenAdmin) _origOpenAdmin();
-    window.autoPopulateConfigs(window.adminTempStudents, { fromImport: false });
-    window.refreshAdminStudentDropdown(-1);
+    window.autoPopulateConfigs(window.adminTempStudents, { fromImport: true });
   };
 
-  window.adminSelectedStudentIndex = -1;
-  window.refreshAdminStudentDropdown = function (selectIdx = -1) {
-    const list = document.getElementById('adminStudentList');
-    if (!list) return;
-    const addText = (uiText[curLang] && uiText[curLang].adminAddStudent) ? uiText[curLang].adminAddStudent : 'Add New Student';
-    let html = `<div class="custom-option student-opt" onclick="window.selectAdminStudent(-1,'<span class=\\'material-icons-round\\' style=\\'font-size:16px;vertical-align:text-bottom;\\'>person_add</span> ${addText}')"><strong><span class="material-icons-round" style="font-size:16px;vertical-align:text-bottom;">person_add</span> ${addText}</strong></div>`;
-    const indexed = window.adminTempStudents.map((s, idx) => ({ s, idx })).sort((a, b) => a.s.name.localeCompare(b.s.name) || String(a.s.newClass || '').localeCompare(String(b.s.newClass || '')));
-    indexed.forEach(({ s, idx }) => {
-      html += `<div class="custom-option student-opt" onclick="window.selectAdminStudent(${idx},'${s.name.replace(/'/g, "\\'")} (${String(s.newClass || '').replace(/'/g, "\\'")})')">${s.name} <span style="opacity:0.5;font-size:12px;">(${s.newClass})</span></div>`;
-    });
-    list.innerHTML = html;
-    let idxNum = (selectIdx === 'NEW' || selectIdx === undefined || selectIdx === null) ? -1 : Number(selectIdx);
-    if (isNaN(idxNum)) idxNum = window.adminTempStudents.findIndex(s => s.id === selectIdx);
-    let selectedName = `<span class="material-icons-round" style="font-size:16px;vertical-align:text-bottom;">person_add</span> ${addText}`;
-    if (idxNum >= 0 && window.adminTempStudents[idxNum]) {
-      const stu = window.adminTempStudents[idxNum];
-      selectedName = `${stu.name} (${stu.newClass})`;
-    } else idxNum = -1;
-    window.selectAdminStudent(idxNum, selectedName, true);
-  };
-
-  window.selectAdminStudent = function (idx, nameText, preventToggle = false) {
-    const n = (idx === 'NEW' || idx === undefined || idx === null) ? -1 : Number(idx);
-    window.adminSelectedStudentIndex = isNaN(n) ? -1 : n;
-    window.adminSelectedStudentId = (window.adminSelectedStudentIndex >= 0 && window.adminTempStudents[window.adminSelectedStudentIndex]) ? window.adminTempStudents[window.adminSelectedStudentIndex].id : 'NEW';
-    const hdr = document.getElementById('adminStudentSelectHeader');
-    if (hdr) hdr.innerHTML = `<span>${nameText}</span><span class="material-icons-round">expand_more</span>`;
-    if (!preventToggle) {
-      const drop = document.getElementById('adminStudentDropdown');
-      if (drop) { drop.classList.remove('show'); drop.parentElement.classList.remove('active-select'); drop.parentElement.style.zIndex = '1'; }
-    }
-    window.loadAdminStudentForm();
-  };
-
+  const _origLoadForm = window.loadAdminStudentForm;
   window.loadAdminStudentForm = function () {
-    const idx = window.adminSelectedStudentIndex, defCls = (classes[0] || '2 Biru').toUpperCase();
-    if (idx < 0 || !window.adminTempStudents[idx]) {
-      document.getElementById('adminStId').value = ''; document.getElementById('adminStName').value = ''; document.getElementById('adminStCn').value = ''; document.getElementById('adminStOld').value = ''; document.getElementById('adminStMoe').value = '';
+    if (_origLoadForm) _origLoadForm();
+    const id = window.adminSelectedStudentId;
+    const el25 = document.getElementById('adminStOld2025');
+    if (el25) {
+      if (id === 'NEW') el25.value = '';
+      else { const st = window.adminTempStudents.find(s => s.id === id); el25.value = st ? (st.oldClass2025 || '-') : '-'; }
+    }
+    if (id === 'NEW') {
+      const defCls = (classes[0] || '3 Biru').toUpperCase();
       window.selectOption('adminClassDropdown', defCls, defCls, 'adminClassSelectHeader');
-      document.getElementById('adminStSch').value = '';
-    } else {
-      const st = window.adminTempStudents[idx];
-      document.getElementById('adminStId').value = st.id; document.getElementById('adminStName').value = st.name; document.getElementById('adminStCn').value = st.cn || '-'; document.getElementById('adminStOld').value = st.oldClass || '-'; document.getElementById('adminStMoe').value = st.moe || '-';
-      window.selectOption('adminClassDropdown', st.newClass || defCls, st.newClass || defCls, 'adminClassSelectHeader');
-      document.getElementById('adminStSch').value = st.sch || '-';
     }
   };
 
   window.adminApplyStudent = function () {
-    const idx = window.adminSelectedStudentIndex, targetCls = document.getElementById('adminClassDropdown').getAttribute('data-value');
+    const oldId = window.adminSelectedStudentId;
     let rawId = document.getElementById('adminStId').value.trim();
-    if (!rawId || rawId.replace(/\u200B/g, '') === '-') { rawId = '-'; while (window.adminTempStudents.some((s, i) => i !== idx && s.id === rawId)) rawId += '\u200B'; }
-    const name = document.getElementById('adminStName').value.trim().toUpperCase();
+    if (!rawId || rawId.replace(/\u200B/g, '') === '-') { rawId = '-'; while (window.adminTempStudents.some(s => s.id === rawId && s.id !== oldId)) rawId += '\u200B'; }
+    const newId = rawId, name = document.getElementById('adminStName').value.trim().toUpperCase();
     if (!name) { if (window.showToast) window.showToast('Name is required', 'error_outline'); return; }
-    if (window.adminTempStudents.some((s, i) => i !== idx && s.id === rawId && s.newClass === targetCls)) {
-      if (window.showToast) window.showToast('This ID already exists in ' + targetCls + '!', 'error_outline'); return;
-    }
-    const newObj = { id: rawId, name: name, cn: document.getElementById('adminStCn').value.trim() || '-', oldClass: document.getElementById('adminStOld').value.trim() || '-', newClass: targetCls, sch: document.getElementById('adminStSch').value.trim() || '-', moe: document.getElementById('adminStMoe').value.trim() || '-' };
-    let nextIdx = idx;
-    if (idx >= 0 && window.adminTempStudents[idx]) { window.adminTempStudents[idx] = newObj; if (window.showToast) window.showToast('Student Updated in Queue', 'list_alt'); }
-    else { window.adminTempStudents.push(newObj); nextIdx = window.adminTempStudents.length - 1; if (window.showToast) window.showToast('New Student Added to Queue', 'person_add'); }
+    if (oldId !== newId && window.adminTempStudents.some(s => s.id === newId)) { if (window.showToast) window.showToast('This ID already exists!', 'error_outline'); return; }
+    const existingIndex = window.adminTempStudents.findIndex(s => s.id === oldId);
+    const newObj = {
+      id: newId, name: name,
+      cn: document.getElementById('adminStCn').value.trim() || '-',
+      oldClass: document.getElementById('adminStOld').value.trim() || '-',
+      oldClass2025: (document.getElementById('adminStOld2025')?.value.trim()) || '-',
+      newClass: document.getElementById('adminClassDropdown').getAttribute('data-value'),
+      sch: document.getElementById('adminStSch').value.trim() || '-',
+      moe: document.getElementById('adminStMoe').value.trim() || '-'
+    };
+    if (existingIndex >= 0) { window.adminTempStudents[existingIndex] = newObj; if (window.showToast) window.showToast('Student Updated in Queue', 'list_alt'); }
+    else { window.adminTempStudents.push(newObj); if (window.showToast) window.showToast('New Student Added to Queue', 'person_add'); }
+    window.adminSelectedStudentId = newId;
     window.autoPopulateConfigs(window.adminTempStudents, { fromImport: false });
-    window.refreshAdminStudentDropdown(nextIdx);
+    window.refreshAdminStudentDropdown(newId);
   };
 
-  window.adminDeleteStudent = function () {
-    const idx = window.adminSelectedStudentIndex;
-    if (idx < 0 || !window.adminTempStudents[idx]) return;
-    window.showConfirmDialog('Delete Student', "Delete this student?\n\nNot final until you click 'Save Database'.", function () {
-      window.adminTempStudents.splice(idx, 1);
-      window.refreshAdminStudentDropdown(-1);
-      if (window.showToast) window.showToast('Student Removed from Queue', 'delete');
-    }, 'Delete', '#FF3B30');
+  // Populate Previous 2025 Class filter row & modal field
+  const _origInitChips = window.initFilterChips || (typeof initFilterChips === 'function' ? initFilterChips : null);
+  window.initFilterChips = initFilterChips = function () {
+    if (_origInitChips) _origInitChips();
+    const list25 = [...new Set((window.smkData || []).map(s => s.oldClass2025))].filter(v => v && v !== '' && v !== '-').sort();
+    const cOld25 = document.getElementById('chipContOld2025');
+    if (cOld25) {
+      if (list25.length === 0) cOld25.parentElement.style.display = 'none';
+      else {
+        cOld25.parentElement.style.display = 'block';
+        let html = `<button class="chip active" onclick="setFilter('old2025', '', this)">${uiText[curLang].all}</button>`;
+        list25.forEach(val => { html += `<button class="chip" onclick="setFilter('old2025', '${val}', this)">${val}</button>`; });
+        cOld25.innerHTML = html;
+      }
+    }
+  };
+
+  const _origClearFilters = window.clearFilters;
+  window.clearFilters = function () {
+    if (typeof filterState !== 'undefined') filterState.old2025 = '';
+    if (_origClearFilters) _origClearFilters();
   };
 
   const _origUpdateModal = updateModalContent;
   updateModalContent = function (student, index) {
     window.currentStudentObj = student;
-    return _origUpdateModal.apply(this, arguments);
-  };
-
-  window.openStudent = function (event, id) {
-    triggerHaptic();
-    const cell = event && event.target && event.target.closest ? event.target.closest('.ios-cell') : null;
-    const idxAttr = cell && cell.dataset.idx !== undefined ? Number(cell.dataset.idx) : -1;
-    const index = (idxAttr >= 0 && currentFilteredData[idxAttr] && currentFilteredData[idxAttr].id === String(id))
-      ? idxAttr : currentFilteredData.findIndex(s => s.id === String(id));
-    if (index === -1) return;
-    const searchVal = document.getElementById('searchInput').value;
-    if (searchVal.length > 1) saveSearchHistory(searchVal);
-    updateModalContent(currentFilteredData[index], index);
-    setTimeout(() => document.getElementById('modalOverlay').classList.add('open'), 10);
-  };
-
-  window.handleTouchStart = function (e, id) {
-    activeContextId = id;
-    const cell = e && e.target && e.target.closest ? e.target.closest('.ios-cell') : null;
-    window.activeContextIdx = cell ? cell.dataset.idx : undefined;
-    window.activeContextStudent = (window.activeContextIdx !== undefined && currentFilteredData[Number(window.activeContextIdx)]) ? currentFilteredData[Number(window.activeContextIdx)] : null;
-    longPressTimer = setTimeout(() => { window.showContextMenu(id); }, 500);
-  };
-  window.handleContextMenu = function (e, id) {
-    e.preventDefault();
-    activeContextId = id;
-    const cell = e && e.target && e.target.closest ? e.target.closest('.ios-cell') : null;
-    window.activeContextIdx = cell ? cell.dataset.idx : undefined;
-    window.activeContextStudent = (window.activeContextIdx !== undefined && currentFilteredData[Number(window.activeContextIdx)]) ? currentFilteredData[Number(window.activeContextIdx)] : null;
-    window.showContextMenu(id);
-  };
-  const _origShowCtx = window.showContextMenu;
-  window.showContextMenu = function (id) {
-    _origShowCtx(id);
-    if (window.activeContextIdx !== undefined) {
-      document.querySelectorAll('.ios-cell.context-active').forEach(r => r.classList.remove('context-active'));
-      const row = document.querySelector(`.ios-cell[data-idx="${window.activeContextIdx}"]`);
-      if (row) row.classList.add('context-active');
+    const res = _origUpdateModal.apply(this, arguments);
+    const el25 = document.getElementById('mOld2025');
+    const row25 = document.getElementById('mOld2025Row');
+    if (el25 && row25 && student) {
+      el25.innerText = student.oldClass2025 || '-';
+      row25.style.display = (window.shouldHideOldClass && window.shouldHideOldClass()) ? 'none' : 'flex';
     }
+    syncOldLabels();
+    return res;
   };
-  const _origHideCtx = window.hideContextMenu;
-  window.hideContextMenu = function () {
-    document.querySelectorAll('.ios-cell.context-active').forEach(r => r.classList.remove('context-active'));
-    _origHideCtx();
-    window.activeContextIdx = undefined;
-    window.activeContextStudent = null;
-  };
-  const _origCtxAct = window.ctxAction;
-  window.ctxAction = function (action) {
-    const st = window.activeContextStudent;
-    if (st && (action === 'copy' || action === 'copy_cn' || action === 'copy_id' || action === 'copy_moe')) {
-      if (action === 'copy') navigator.clipboard.writeText(st.name).then(() => window.showToast(uiText[curLang].ctxCopy, 'content_copy'));
-      else if (action === 'copy_cn' && !(window.shouldHideCn && window.shouldHideCn())) {
-        if (st.cn && st.cn !== '-') navigator.clipboard.writeText(st.cn).then(() => window.showToast(uiText[curLang].ctxCopyCnToast, 'g_translate'));
-        else window.showToast(curLang === 'en' ? 'No Chinese Name' : (curLang === 'bm' ? 'Tiada Nama Cina' : '无中文名'), 'error_outline');
-      } else if (action === 'copy_id' && !window.shouldHideIds()) {
-        navigator.clipboard.writeText(st.id).then(() => window.showToast(uiText[curLang].ctxCopyIdToast, 'badge'));
-      } else if (action === 'copy_moe' && !window.shouldHideMoe()) {
-        if (st.moe && st.moe !== '-') navigator.clipboard.writeText(st.moe).then(() => window.showToast(uiText[curLang].ctxCopyMoeToast, 'email'));
-        else window.showToast(uiText[curLang].ctxNoMoeToast, 'error_outline');
+
+  const _origSwLang = window.switchLanguage;
+  window.switchLanguage = function (lang, skip) {
+    const r = _origSwLang ? _origSwLang(lang, skip) : undefined;
+    setTimeout(() => {
+      syncOldLabels();
+      const cOld25 = document.getElementById('chipContOld2025');
+      if (cOld25 && cOld25.children.length > 0 && typeof setTextAndAnimateWidth === 'function') {
+        setTextAndAnimateWidth(cOld25.children[0], uiText[curLang].all);
       }
-      window.hideContextMenu();
-      return;
-    }
-    _origCtxAct(action);
+    }, 280);
+    return r;
   };
 
-  toggleFavId = function (id) {
-    const index = window.favorites.indexOf(id);
-    if (index === -1) { window.favorites.push(id); showToast(uiText[curLang].toastFavAdded, 'star'); }
-    else { window.favorites.splice(index, 1); showToast(uiText[curLang].toastFavRem, 'star_border'); }
-    if (window.cloudSyncUserData) window.cloudSyncUserData();
-    if (isFavMode) filterData();
-    else document.querySelectorAll(`.ios-cell[data-id="${id}"] .fav-badge`).forEach(b => b.classList.toggle('show', index === -1));
-    window.updateProfileStats();
-  };
-
+  // Override filterData: prevent legacy 2H banner/teachers from showing on Form 3, and support old2025 filter
   window.filterData = filterData = function () {
     const query = document.getElementById('searchInput').value.toLowerCase();
-    const f25 = filterState.year2025, fOrigin = filterState.origin;
-    const isGlobalMode = (query !== '' || f25 !== '' || fOrigin !== '' || isFavMode || currentClass === 'All');
+    const f25 = filterState.year2025, fOld25 = filterState.old2025 || '', fOrigin = filterState.origin;
+    const isGlobalMode = (query !== '' || f25 !== '' || fOld25 !== '' || fOrigin !== '' || isFavMode || currentClass === 'All');
     const clearBtn = document.getElementById('reset-bar'), tabs = document.getElementById('classTabs');
     const wrapSortClass = document.getElementById('btnSortClassWrapper'), wrapSortBday = document.getElementById('btnSortBdayWrapper');
     const tCard = document.getElementById('classInfoCard');
 
     if (isGlobalMode) {
-      if (query !== '' || f25 !== '' || fOrigin !== '' || isFavMode) { clearBtn.classList.add('show'); tabs.classList.add('collapsed'); }
+      if (query !== '' || f25 !== '' || fOld25 !== '' || fOrigin !== '' || isFavMode) { clearBtn.classList.add('show'); tabs.classList.add('collapsed'); }
       else { clearBtn.classList.remove('show'); tabs.classList.remove('collapsed'); }
       tCard.classList.remove('show');
       if (wrapSortClass) wrapSortClass.classList.remove('collapsed');
@@ -5711,6 +5675,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       filtered = filtered.filter(s => s.name.toLowerCase().includes(query) || (!hCn && s.cn.toLowerCase().includes(query)) || (!hId && s.id.includes(query)));
     }
     if (f25) filtered = filtered.filter(s => s.oldClass === f25);
+    if (fOld25) filtered = filtered.filter(s => s.oldClass2025 === fOld25);
     if (fOrigin) filtered = filtered.filter(s => s.sch === fOrigin);
     if (isFavMode) filtered = filtered.filter(s => window.favorites.includes(s.id));
 
@@ -5721,9 +5686,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     filtered.sort((a, b) => {
       if (currentSortType === 'name') return sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
       if (currentSortType === 'class') {
-        const pa = parseCls(a.newClass, false), pb = parseCls(b.newClass, false);
-        const fDiff = (pa ? fOrd(pa) : 99) - (pb ? fOrd(pb) : 99);
-        if (fDiff !== 0) return sortAsc ? fDiff : -fDiff;
         const rA = window.getClassRank(a.newClass), rB = window.getClassRank(b.newClass);
         return sortAsc ? (rA - rB || a.name.localeCompare(b.name)) : (rB - rA || a.name.localeCompare(b.name));
       }
@@ -5754,8 +5716,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
         const hCnL = window.shouldHideCn ? window.shouldHideCn() : false;
         const subRight = (!hCnL && student.cn && student.cn !== '-') ? student.cn : student.newClass;
         const dispId = window.getDisplayIdValue ? window.getDisplayIdValue(student.id) : student.id;
-        const baseSub = !dispId ? subRight : `${dispId} &bull; ${subRight}`;
-        const subTxtHtml = (isGlobalMode && subRight !== student.newClass) ? `${baseSub} &bull; ${student.newClass}` : baseSub;
+        const subTxtHtml = !dispId ? subRight : `${dispId} &bull; ${subRight}`;
         const hBdg = window.shouldHideBadges ? window.shouldHideBadges() : false;
         const roles = (!hBdg && window.getStudentRoles) ? window.getStudentRoles(student) : { prefect: null, librarian: null };
         const roleHtml = (roles.prefect || roles.librarian) ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">${roles.prefect ? `<span class="role-badge role-prefect"><span class="material-icons-round" style="font-size:11px;">security</span>${window.getRoleLabel('prefect', roles.prefect)}</span>` : ''}${roles.librarian ? `<span class="role-badge role-librarian"><span class="material-icons-round" style="font-size:11px;">local_library</span>${window.getRoleLabel('librarian', roles.librarian)}</span>` : ''}</div>` : '';
@@ -5766,7 +5727,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
           if (window.loadedFaceCache.has(photoUrl)) avatarContent += `<img class="avatar-img loaded" src="${photoUrl}" alt="${student.name}" decoding="async">`;
           else avatarContent += `<img class="avatar-img" data-src="${photoUrl}" alt="${student.name}" decoding="async">`;
         }
-        return `<div class="ios-cell${animCell ? ' cell-anim' : ''}" data-id="${student.id}" data-idx="${index}"${animCell ? ' style="animation-delay:' + delay + 's"' : ''}><div class="avatar av-${cssClass}" style="background:${window.getClassColor(student.newClass)};">${avatarContent}</div><div class="cell-content"><div class="name-txt">${student.name}</div><div class="sub-txt">${subTxtHtml}</div>${roleHtml}</div><div class="status-group"><span class="material-icons-round fav-badge ${favClass}">favorite</span><span class="material-icons-round chevron" style="color:${rank.color}">${rank.icon}</span><span class="material-icons-round chevron">chevron_right</span></div></div>`;
+        return `<div class="ios-cell${animCell ? ' cell-anim' : ''}" data-id="${student.id}"${animCell ? ' style="animation-delay:' + delay + 's"' : ''}><div class="avatar av-${cssClass}" style="background:${window.getClassColor(student.newClass)};">${avatarContent}</div><div class="cell-content"><div class="name-txt">${student.name}</div><div class="sub-txt">${subTxtHtml}</div>${roleHtml}</div><div class="status-group"><span class="material-icons-round fav-badge ${favClass}">favorite</span><span class="material-icons-round chevron" style="color:${rank.color}">${rank.icon}</span><span class="material-icons-round chevron">chevron_right</span></div></div>`;
       }).join('');
       grid.innerHTML = renderChunk(filtered.slice(0, 25), 0);
       if (filtered.length > 25) {
