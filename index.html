@@ -6686,6 +6686,345 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 })();
 </script>
 
+<script>
+(function () {
+  const wrap = document.getElementById('doodleColorsWrap');
+  const canvas = document.getElementById('bgDoodleCanvas');
+  if (!wrap || !canvas || document.getElementById('btnFillMode')) return;
+
+  // 1. Add Brush & Fill tool buttons alongside Eraser
+  const toolStyle = document.createElement('style');
+  toolStyle.textContent = `
+    .d-tool {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
+      background: var(--ios-input); box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+      display: flex; align-items: center; justify-content: center; color: var(--ios-text);
+      border: 2px solid transparent; transition: transform 0.2s, background-color 0.2s, color 0.2s;
+    }
+    .d-tool:active { transform: scale(0.9); }
+    .d-tool.active { background: var(--ios-blue) !important; color: #FFFFFF !important; transform: scale(1.12); box-shadow: 0 2px 8px var(--ios-blue-light); }
+  `;
+  document.head.appendChild(toolStyle);
+
+  const oldEraser = document.getElementById('btnEraserMode');
+  if (oldEraser) oldEraser.className = 'd-tool';
+
+  const brushBtn = document.createElement('div');
+  brushBtn.id = 'btnBrushMode';
+  brushBtn.className = 'd-tool active';
+  brushBtn.title = 'Brush';
+  brushBtn.innerHTML = `<span class="material-icons-round" style="font-size:16px;">brush</span>`;
+  brushBtn.onclick = () => window.setDoodleTool('brush');
+
+  const fillBtn = document.createElement('div');
+  fillBtn.id = 'btnFillMode';
+  fillBtn.className = 'd-tool';
+  fillBtn.title = 'Fill Color';
+  fillBtn.innerHTML = `<span class="material-icons-round" style="font-size:16px;">format_color_fill</span>`;
+  fillBtn.onclick = () => window.setDoodleTool('fill');
+
+  if (oldEraser) {
+    wrap.insertBefore(brushBtn, oldEraser);
+    wrap.insertBefore(fillBtn, oldEraser);
+    oldEraser.onclick = () => window.setDoodleTool('eraser');
+  }
+
+  let curTool = 'brush'; // 'brush' | 'fill' | 'eraser'
+  let _isDrawingStroke = false;
+  let _lastTouchTs = 0;
+  const snapCanvas = document.createElement('canvas');
+  const snapCtx = snapCanvas.getContext('2d', { alpha: true });
+
+  const syncColorHighlight = () => {
+    const hex = String(window._lastDoodleColor || (typeof dCurColor !== 'undefined' ? dCurColor : '#FFFFFF')).toUpperCase();
+    wrap.querySelectorAll('.d-color').forEach(el => {
+      if (el.id === 'btnDoodleCustomColor') return;
+      const bg = el.dataset.hex || el.style.backgroundColor || '';
+      let matched = el.dataset.hex === hex;
+      if (!matched && bg.startsWith('rgb')) {
+        const m = bg.match(/\d+/g);
+        if (m && m.length >= 3) {
+          const h = '#' + m.slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
+          matched = h === hex;
+        }
+      }
+      el.classList.toggle('active', curTool !== 'eraser' && matched);
+    });
+  };
+
+  window.setDoodleTool = function (tool) {
+    if (typeof triggerHaptic === 'function') triggerHaptic();
+    curTool = tool;
+    if (typeof dIsEraser !== 'undefined') dIsEraser = (tool === 'eraser');
+    [brushBtn, fillBtn, oldEraser].forEach(b => b && b.classList.remove('active'));
+    if (tool === 'brush') brushBtn.classList.add('active');
+    else if (tool === 'fill') fillBtn.classList.add('active');
+    else if (oldEraser) oldEraser.classList.add('active');
+
+    const sizeSlider = document.getElementById('doodleSizeInput');
+    if (sizeSlider) {
+      sizeSlider.style.opacity = (tool === 'fill') ? '0.35' : '1';
+      sizeSlider.style.pointerEvents = (tool === 'fill') ? 'none' : 'auto';
+    }
+    syncColorHighlight();
+  };
+
+  const _origSetDoodleColor = window.setDoodleColor;
+  window.setDoodleColor = function (color, el) {
+    const wasFill = curTool === 'fill';
+    if (_origSetDoodleColor) _origSetDoodleColor(color, el);
+    window.setDoodleTool(wasFill ? 'fill' : 'brush');
+  };
+
+  window.setEraserMode = function () {
+    window.setDoodleTool('eraser');
+  };
+
+  // 2. Fast Scanline Flood Fill with Anti-Aliased Edge Blending
+  const parseRgb = (col) => {
+    const s = String(col || '#FFFFFF').trim();
+    const m6 = /^#?([0-9A-Fa-f]{6})$/.exec(s);
+    if (m6) return [parseInt(m6[1].slice(0, 2), 16), parseInt(m6[1].slice(2, 4), 16), parseInt(m6[1].slice(4, 6), 16)];
+    const m3 = /^#?([0-9A-Fa-f]{3})$/.exec(s);
+    if (m3) return [parseInt(m3[1][0] + m3[1][0], 16), parseInt(m3[1][1] + m3[1][1], 16), parseInt(m3[1][2] + m3[1][2], 16)];
+    const mr = s.match(/\d+/g);
+    return (mr && mr.length >= 3) ? [+mr[0], +mr[1], +mr[2]] : [255, 255, 255];
+  };
+
+  const floodFillCtx = (ctx, W, H, nx, ny, fillCol) => {
+    if (W <= 0 || H <= 0) return;
+    const sx = Math.max(0, Math.min(W - 1, Math.round(nx * W)));
+    const sy = Math.max(0, Math.min(H - 1, Math.round(ny * H)));
+    const [fr, fg, fb] = parseRgb(fillCol);
+
+    const img = ctx.getImageData(0, 0, W, H);
+    const d = img.data;
+    const sOff = (sy * W + sx) * 4;
+    const tr = d[sOff], tg = d[sOff + 1], tb = d[sOff + 2], ta = d[sOff + 3];
+    if (ta >= 245 && Math.abs(tr - fr) <= 4 && Math.abs(tg - fg) <= 4 && Math.abs(tb - fb) <= 4) return;
+
+    const isTrans = ta < 25;
+    const isMatch = (off) => {
+      const a = d[off + 3];
+      if (isTrans) return a < 145;
+      if (a < 80) return false;
+      return (Math.abs(d[off] - tr) + Math.abs(d[off + 1] - tg) + Math.abs(d[off + 2] - tb) + Math.abs(a - ta)) <= 90;
+    };
+
+    const total = W * H;
+    const mask = new Uint8Array(total);
+    const queued = new Uint8Array(total);
+    const stack = new Int32Array(total);
+    let sp = 0;
+
+    const startIdx = sy * W + sx;
+    queued[startIdx] = 1;
+    stack[sp++] = startIdx;
+
+    while (sp > 0) {
+      const idx = stack[--sp];
+      if (mask[idx]) continue;
+      const y = (idx / W) | 0;
+      let x = idx - y * W;
+      if (!isMatch(idx * 4)) continue;
+
+      while (x > 0 && !mask[y * W + x - 1] && isMatch((y * W + x - 1) * 4)) x--;
+      let spanUp = false, spanDn = false;
+      let pIdx = y * W + x, off = pIdx * 4;
+
+      while (x < W && !mask[pIdx] && isMatch(off)) {
+        mask[pIdx] = 1;
+        queued[pIdx] = 1;
+        if (y > 0) {
+          const uIdx = pIdx - W;
+          const uOk = !mask[uIdx] && !queued[uIdx] && isMatch(uIdx * 4);
+          if (!spanUp && uOk) { queued[uIdx] = 1; stack[sp++] = uIdx; spanUp = true; }
+          else if (spanUp && !isMatch(uIdx * 4)) spanUp = false;
+        }
+        if (y < H - 1) {
+          const dIdx = pIdx + W;
+          const dOk = !mask[dIdx] && !queued[dIdx] && isMatch(dIdx * 4);
+          if (!spanDn && dOk) { queued[dIdx] = 1; stack[sp++] = dIdx; spanDn = true; }
+          else if (spanDn && !isMatch(dIdx * 4)) spanDn = false;
+        }
+        x++; pIdx++; off += 4;
+      }
+    }
+
+    if (isTrans) {
+      for (let i = 0; i < total; i++) {
+        if (mask[i] !== 1) continue;
+        const off = i * 4, a = d[off + 3];
+        if (a === 0) {
+          d[off] = fr; d[off + 1] = fg; d[off + 2] = fb; d[off + 3] = 255;
+        } else {
+          const ea = a / 255;
+          d[off]     = Math.round(d[off] * ea + fr * (1 - ea));
+          d[off + 1] = Math.round(d[off + 1] * ea + fg * (1 - ea));
+          d[off + 2] = Math.round(d[off + 2] * ea + fb * (1 - ea));
+          d[off + 3] = 255;
+        }
+      }
+      // Smooth 1px edge bleed behind semi-transparent border pixels to avoid halos
+      for (let y = 0; y < H; y++) {
+        const row = y * W;
+        for (let x = 0; x < W; x++) {
+          const i = row + x;
+          if (mask[i] !== 1) continue;
+          const nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
+          for (let k = 0; k < 4; k++) {
+            const ni = nb[k];
+            if (ni < 0 || mask[ni] !== 0) continue;
+            const nOff = ni * 4, na = d[nOff + 3];
+            if (na > 0 && na < 255) {
+              mask[ni] = 2;
+              const ea = na / 255;
+              d[nOff]     = Math.round(d[nOff] * ea + fr * (1 - ea));
+              d[nOff + 1] = Math.round(d[nOff + 1] * ea + fg * (1 - ea));
+              d[nOff + 2] = Math.round(d[nOff + 2] * ea + fb * (1 - ea));
+              d[nOff + 3] = 255;
+            }
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < total; i++) {
+        if (mask[i] === 1) {
+          const off = i * 4;
+          d[off] = fr; d[off + 1] = fg; d[off + 2] = fb; d[off + 3] = 255;
+        }
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+  };
+
+  // 3. Draw Stroke Helper + 60fps Snapshot-Cached renderDoodle()
+  const drawStrokeItem = (ctx, stroke, w, h) => {
+    if (!stroke.p || stroke.p.length < 2) return;
+    ctx.beginPath();
+    if (stroke.e) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = stroke.c;
+    }
+    ctx.lineWidth = stroke.w || 4;
+    ctx.moveTo(stroke.p[0] * w, stroke.p[1] * h);
+    if (stroke.p.length === 2) {
+      ctx.lineTo(stroke.p[0] * w + 0.5, stroke.p[1] * h + 0.5);
+    } else {
+      for (let i = 2; i < stroke.p.length; i += 2) {
+        ctx.lineTo(stroke.p[i] * w, stroke.p[i + 1] * h);
+      }
+    }
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  window.renderDoodle = function () {
+    const ctx = (typeof dCtx !== 'undefined' && dCtx) ? dCtx : canvas.getContext('2d', { alpha: true });
+    if (!ctx) return;
+    const needD = (window.userDoodleEnabled && window.userDoodle.length > 0) || canvas.classList.contains('draw-mode');
+    canvas.style.display = needD ? 'block' : 'none';
+    if (!needD) return;
+
+    const w = window.innerWidth, h = window.innerHeight, W = canvas.width, H = canvas.height;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (_isDrawingStroke && window.userDoodle.length > 0 && snapCanvas.width === W && snapCanvas.height === H) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(snapCanvas, 0, 0);
+      ctx.restore();
+      drawStrokeItem(ctx, window.userDoodle[window.userDoodle.length - 1], w, h);
+      return;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.restore();
+
+    window.userDoodle.forEach(item => {
+      if (!item) return;
+      if (item.f === 1) floodFillCtx(ctx, W, H, item.x, item.y, item.c);
+      else drawStrokeItem(ctx, item, w, h);
+    });
+  };
+
+  // 4. Intercept Tap-to-Fill + Snapshot Before Stroke Drawing
+  const performFillAt = (clientX, clientY) => {
+    if (!canvas.classList.contains('draw-mode')) return;
+    if (typeof triggerHaptic === 'function') triggerHaptic();
+    const nx = parseFloat((clientX / Math.max(1, window.innerWidth)).toFixed(4));
+    const ny = parseFloat((clientY / Math.max(1, window.innerHeight)).toFixed(4));
+    const col = window._lastDoodleColor || (typeof dCurColor !== 'undefined' ? dCurColor : '#FFFFFF');
+    _isDrawingStroke = false;
+    window.userDoodle.push({ f: 1, c: col, x: nx, y: ny });
+    window.renderDoodle();
+  };
+
+  const capturePreStroke = () => {
+    if (snapCanvas.width !== canvas.width || snapCanvas.height !== canvas.height) {
+      snapCanvas.width = canvas.width;
+      snapCanvas.height = canvas.height;
+    }
+    snapCtx.clearRect(0, 0, snapCanvas.width, snapCanvas.height);
+    snapCtx.drawImage(canvas, 0, 0);
+    _isDrawingStroke = true;
+  };
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (!canvas.classList.contains('draw-mode')) return;
+    _lastTouchTs = Date.now();
+    if (curTool === 'fill') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.touches && e.touches[0]) performFillAt(e.touches[0].clientX, e.touches[0].clientY);
+    } else {
+      capturePreStroke();
+    }
+  }, { capture: true, passive: false });
+
+  canvas.addEventListener('touchmove', (e) => {
+    if (curTool === 'fill' && canvas.classList.contains('draw-mode')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, { capture: true, passive: false });
+
+  canvas.addEventListener('touchend', () => {
+    _isDrawingStroke = false;
+  }, { capture: true, passive: true });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (!canvas.classList.contains('draw-mode')) return;
+    if (Date.now() - _lastTouchTs < 400) return;
+    if (curTool === 'fill') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      performFillAt(e.clientX, e.clientY);
+    } else {
+      capturePreStroke();
+    }
+  }, { capture: true });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (curTool === 'fill' && canvas.classList.contains('draw-mode')) {
+      e.stopImmediatePropagation();
+    }
+  }, { capture: true });
+
+  canvas.addEventListener('mouseup', () => {
+    _isDrawingStroke = false;
+  }, { capture: true });
+})();
+</script>
+
 <script>(function(){const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');const sfSvg=(k,sz)=>{const s=sz||24;if(k==='sparkles')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3L11.1 7.9L16 9.5L11.1 11.1L9.5 16L7.9 11.1L3 9.5L7.9 7.9L9.5 3Z" fill="currentColor" fill-opacity="0.18"/><path d="M18 13L18.9 15.6L21.5 16.5L18.9 17.4L18 20L17.1 17.4L14.5 16.5L17.1 15.6L18 13Z" fill="currentColor"/><path d="M18.5 3.5L19 5L20.5 5.5L19 6L18.5 7.5L18 6L16.5 5.5L18 5L18.5 3.5Z" fill="currentColor"/></svg>`;if(k==='wipe')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20H20"/><path d="M5.2 14.8L13.6 6.4C14.4 5.6 15.7 5.6 16.5 6.4L19.6 9.5C20.4 10.3 20.4 11.6 19.6 12.4L12 20H7.5L5.2 17.7C4.4 16.9 4.4 15.6 5.2 14.8Z"/><path d="M10.2 9.8L16.2 15.8"/></svg>`;if(k==='sweep')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 3.5L12.5 10.5"/><path d="M9.8 10.2L14.8 15.2L12.5 18.8C11.9 19.7 10.7 19.9 9.9 19.1L5.9 15.1C5.1 14.3 5.3 13.1 6.2 12.5L9.8 10.2Z"/><path d="M10.8 11.2L13.8 14.2"/><path d="M7.8 16.9L9.4 15.3"/><path d="M10.1 19.1L11.6 17.5"/></svg>`;if(k==='arrange')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8H21"/><path d="M5 8V19"/><path d="M19 8V19"/><path d="M5 13H19"/><path d="M9.5 10.5H14.5"/></svg>`;if(k==='trash')return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7H20"/><path d="M9 7V4.8C9 4.1 9.5 3.5 10.2 3.5H13.8C14.5 3.5 15 4.1 15 4.8V7"/><path d="M6.2 7L7.2 19.2C7.3 20.2 8.1 21 9.1 21H14.9C15.9 21 16.7 20.2 16.8 19.2L17.8 7"/><path d="M10.3 11V17"/><path d="M13.7 11V17"/></svg>`;return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11.5V16.5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>`};
 const a4=document.getElementById('dutyA4Container');if(a4){const hi=a4.children[0]?.children[0];if(hi)hi.innerHTML=sfSvg('sparkles',84);[{id:'adminDutyChips_wipe',k:'wipe',c:'#007AFF'},{id:'adminDutyChips_sweep',k:'sweep',c:'#34C759'},{id:'adminDutyChips_arrange',k:'arrange',c:'#FF9500'},{id:'adminDutyChips_trash',k:'trash',c:'#FF3B30'}].forEach(it=>{const l=document.getElementById(it.id)?.previousElementSibling;if(l&&!l.dataset.sf){l.dataset.sf='1';l.style.display='flex';l.style.alignItems='center';l.style.gap='6px';l.insertAdjacentHTML('afterbegin',`<span style="color:${it.c};display:inline-flex;">${sfSvg(it.k,17)}</span>`)}})}
 window.downloadDutyRoster=async function(){if(typeof triggerHaptic==='function')triggerHaptic();const btn=document.getElementById('adminBtnExportDuty');if(btn){btn.style.opacity='0.5';btn.style.pointerEvents='none';btn.innerHTML='<span class="material-icons-round spin-anim" style="font-size:14px;">autorenew</span> Generating...'}const lg=typeof curLang!=='undefined'?curLang:'en',lTxt=({en:{gen:'Generating Image...',saved:'Duty Roster Saved!',fail:'Failed to generate image',day:'Day',sub:'2 Hijau · Student Allocation 2026'},bm:{gen:'Menjana Imej...',saved:'Jadual Disimpan!',fail:'Gagal menjana imej',day:'Hari',sub:'2 Hijau · Penempatan Murid 2026'},cn:{gen:'正在生成图片...',saved:'值日表已保存！',fail:'生成图片失败',day:'星期',sub:'2 Hijau · 2026年学生分班'}})[lg]||{gen:'Generating Image...',saved:'Duty Roster Saved!',fail:'Failed to generate image',day:'Day',sub:'2 Hijau · Student Allocation 2026'};if(window.showToast)window.showToast(lTxt.gen,'hourglass_top');try{const txt=(typeof uiText!=='undefined'&&uiText[lg])?uiText[lg]:{},daysKeys=['Monday','Tuesday','Wednesday','Thursday','Friday'],daysTrans={en:['Monday','Tuesday','Wednesday','Thursday','Friday'],bm:['Isnin','Selasa','Rabu','Khamis','Jumaat'],cn:['星期一','星期二','星期三','星期四','星期五']},currentDays=daysTrans[lg]||daysTrans.en,dutyRoot=(window.adminTempDuty&&window.adminTempDuty['Hijau'])?window.adminTempDuty['Hijau']:(window.dutyData&&window.dutyData['Hijau']?window.dutyData['Hijau']:{}),stuList=(window.adminTempStudents&&window.adminTempStudents.length)?window.adminTempStudents:(window.smkData||[]),emptyDay={wipe:[],sweep:[],arrange:[],trash:[]},container=document.getElementById('dutyA4Container');const hdr=container.children[0];if(hdr){if(hdr.children[0])hdr.children[0].innerHTML=sfSvg('sparkles',84);if(hdr.children[1]?.children[1])hdr.children[1].children[1].innerText=lTxt.sub}document.getElementById('a4Title').innerText=txt.dutyTitle||'Cleaning Duty Roster';const tHead=container.children[1]?.children[0];if(tHead){const cols=[{id:'a4Wipe',k:'wipe',t:txt.dutyWipe||'Wipe Whiteboard',cn:'擦白板',c:'#007AFF',bg:'rgba(0,122,255,0.12)'},{id:'a4Sweep',k:'sweep',t:txt.dutySweep||'Sweep Floor',cn:'扫地',c:'#34C759',bg:'rgba(52,199,89,0.12)'},{id:'a4Arrange',k:'arrange',t:txt.dutyArrange||'Arrange Desks',cn:'排桌椅',c:'#FF9500',bg:'rgba(255,149,0,0.12)'},{id:'a4Trash',k:'trash',t:txt.dutyTrash||'Empty Trash',cn:'丢垃圾',c:'#FF3B30',bg:'rgba(255,59,48,0.12)'}];if(tHead.children[0])tHead.children[0].innerText=lTxt.day;cols.forEach((col,idx)=>{const cell=tHead.children[idx+1];if(!cell)return;const ic=cell.querySelector('.sf-duty-ic');if(ic){ic.style.cssText=`width:104px;height:104px;border-radius:50%;background:${col.bg};color:${col.c};display:flex;align-items:center;justify-content:center;`;ic.innerHTML=sfSvg(col.k,52)}const lbl=document.getElementById(col.id);if(lbl){lbl.style.color='#1D1D1F';lbl.innerHTML=`${col.t}<br><span style="font-size:32px;font-weight:600;color:#8E8E93;">${col.cn}</span>`}})}let tableHTML='';daysKeys.forEach((dKey,i)=>{const duty=dutyRoot[dKey]||emptyDay,isLast=i===daysKeys.length-1,rowBorder=isLast?'':'border-bottom:3px solid #EAEAEF;',rowBg=(i%2===1)?'#FCFCFE':'#FFFFFF';const renderA4List=ids=>{if(!ids||!ids.length)return'<div style="color:rgba(60,60,67,0.22);font-weight:600;font-size:52px;display:flex;height:100%;align-items:center;justify-content:center;">&mdash;</div>';return'<div style="display:flex;flex-direction:column;justify-content:center;height:100%;gap:18px;">'+ids.map(id=>{const stu=stuList.find(s=>s.id===id);let nm=stu?stu.name:id,cn=(stu&&stu.cn&&stu.cn!=='-')?`<div style="font-size:33px;font-weight:600;color:#6E6E73;margin-top:4px;">${stu.cn}</div>`:'';return`<div style="background:#F5F5F7;border:2px solid rgba(0,0,0,0.04);border-radius:24px;padding:18px 22px;text-align:center;"><div style="font-size:41px;font-weight:700;color:#1D1D1F;line-height:1.18;letter-spacing:-0.02em;">${nm}</div>${cn}</div>`}).join('')+'</div>'};tableHTML+=`<div style="display:flex;flex:1;min-height:0;${rowBorder}background:${rowBg};"><div style="width:15%;padding:20px;border-right:3px solid #EAEAEF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:50px;color:#1D1D1F;letter-spacing:-0.02em;">${currentDays[i]}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.wipe)}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.sweep)}</div><div style="flex:1;padding:22px 20px;border-right:3px solid #EAEAEF;">${renderA4List(duty.arrange)}</div><div style="flex:1;padding:22px 20px;">${renderA4List(duty.trash)}</div></div>`});document.getElementById('a4TableBody').innerHTML=tableHTML;const ukId=dutyRoot.unitKebersihan||'-';let ukName='-';if(ukId!=='-'){const stu=stuList.find(s=>s.id===ukId);if(stu){ukName=stu.name;if(stu.cn&&stu.cn!=='-')ukName+=` (${stu.cn})`}}document.getElementById('a4FooterNote').innerHTML=`<div style="display:inline-flex;align-items:center;gap:16px;background:rgba(255,59,48,0.09);border:2px solid rgba(255,59,48,0.2);color:#D70015;padding:16px 34px;border-radius:999px;font-size:40px;font-weight:700;"><span style="display:inline-flex;">${sfSvg('info',42)}</span><span>${(txt.dutyFooter||'If any problems, find ')+ukName}</span></div>`;await new Promise(r=>setTimeout(r,100));const canvas=await html2canvas(container,{scale:1,useCORS:true,backgroundColor:'#F5F5F7'});canvas.toBlob(async blob=>{const fileName='2_Hijau_Duty_Weekly_A4.png',file=new File([blob],fileName,{type:'image/png'});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:'2 Hijau Duty Roster',files:[file]})}catch(e){}}else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);if(window.showToast)window.showToast(lTxt.saved,'download_done')}if(btn){btn.style.opacity='1';btn.style.pointerEvents='auto';btn.innerHTML=`<span class="material-icons-round" style="font-size:14px;vertical-align:middle;">image</span> <span id="lblAdminExportDutyPng">${txt.adminExportDutyPng||'Export PNG'}</span>`}},'image/png')}catch(err){console.error(err);if(window.showToast)window.showToast(lTxt.fail,'error');if(btn){btn.style.opacity='1';btn.style.pointerEvents='auto';btn.innerHTML=`<span class="material-icons-round" style="font-size:14px;vertical-align:middle;">image</span> <span id="lblAdminExportDutyPng">${uiText[curLang]?.adminExportDutyPng||'Export PNG'}</span>`}}};
