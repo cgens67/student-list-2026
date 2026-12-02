@@ -5265,12 +5265,25 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 
 <script>
 (function () {
-  // 0. Coach Marks Fix + Sleek Single-Line Statistics Header Controls
+  // 0. Coach Marks Fix + Centered Single-Line Statistics Header
   const patchStyle = document.createElement('style');
   patchStyle.textContent = `
     body.coach-active .action-row { z-index: auto !important; animation: none !important; transform: none !important; opacity: 1 !important; }
     body.coach-active .tabs-track { animation: none !important; transform: none !important; opacity: 1 !important; }
     body.coach-active .student-grid { overflow: visible !important; contain: none !important; }
+    body.coach-active .ios-header.coach-header-lift {
+      z-index: 10001 !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-bottom-color: transparent !important;
+    }
+    body.coach-active .ios-header.coach-header-lift .ios-title,
+    body.coach-active .ios-header.coach-header-lift .meta-left,
+    body.coach-active .ios-header.coach-header-lift .header-controls > *:not(.coach-highlight) {
+      opacity: 0.25 !important;
+      transition: opacity 0.25s ease;
+    }
     body.coach-active .coach-highlight {
       position: relative !important;
       z-index: 10002 !important;
@@ -5296,7 +5309,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       box-shadow: none !important;
     }
     #statsHeadTools .sort-toggle .material-icons-round { font-size: 17px !important; }
-    #statsCard .m-head { padding-left: 84px !important; padding-right: 54px !important; }
+    #statsCard .m-head { padding-left: 82px !important; padding-right: 82px !important; }
     @media (min-width: 768px) {
       #statsHeadTools { left: auto; right: 14px; }
       #statsHeadTools .sort-toggle {
@@ -5809,7 +5822,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   };
 
   window.loadAdminTeacherForm = function () {
-    // Ensure v2 color swatch + Follow Class button UI is present
     const lblCol = document.getElementById('lblAdminNoticeColor');
     if (lblCol && lblCol.parentElement && !lblCol.parentElement.dataset.v2) {
       lblCol.parentElement.dataset.v2 = '1';
@@ -6038,7 +6050,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     window.refreshAdminStudentDropdown(newId);
   };
 
-  // 5. Coach Marks Fixed (skips hidden items & lifts out of .action-row)
+  // 5. Coach Marks Fixed (skips hidden elements, lifts only menu button & places tooltip below header)
   window.nextCoachStep = function () {
     document.querySelectorAll('.coach-highlight').forEach(el => {
       el.classList.remove('coach-highlight');
@@ -6086,7 +6098,14 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
         tooltip.style.right = 'auto';
         tooltip.style.transform = 'translateX(-50%)';
       } else if (step.pos === 'menu') {
-        tooltip.style.top = (rect.bottom + 18) + 'px';
+        const hdr = document.getElementById('mainHeader');
+        const hRect = hdr ? hdr.getBoundingClientRect() : null;
+        if (rect.top > window.innerHeight * 0.5) {
+          tooltip.style.top = Math.max(16, rect.top - (tooltip.offsetHeight || 80) - 20) + 'px';
+        } else {
+          const minTop = (hRect && hRect.top < 80) ? (hRect.bottom + 12) : (rect.bottom + 20);
+          tooltip.style.top = Math.max(rect.bottom + 20, minTop) + 'px';
+        }
         tooltip.style.left = 'auto';
         tooltip.style.right = '16px';
         tooltip.style.transform = 'none';
