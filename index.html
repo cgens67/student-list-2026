@@ -5,7 +5,7 @@
 <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="apple-mobile-web-app-capable"/>
 <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/>
-<title>Student Allocation List 2026</title>
+<title>Student Allocation List 2027</title>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="anonymous" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet"/>
@@ -3201,7 +3201,7 @@ window.shareResult = async function() {
         if (stIcon) {
             stIcon.innerText = rank.icon;
             stIcon.style.color = rank.color;
-            stIcon.style.display = rank.icon === 'remove' ? 'none' : 'block';
+            stIcon.style.display = (rank.icon === 'remove' || window.globalSettings?.hideStatusIcon === 'true' || (window.shouldHideOldClass && window.shouldHideOldClass())) ? 'none' : 'block';
         }
         
         // Colors & Theme (Glass vs Solid & Dark vs Light)
@@ -4960,7 +4960,7 @@ window.saveAdminData = async () => {
        hideTheme: document.getElementById('adminHideThemeDropdown').getAttribute('data-value'),
        hideStats: document.getElementById('adminHideStatsDropdown').getAttribute('data-value'),
        hideIds: document.getElementById('adminHideIdsDropdown').getAttribute('data-value'), idDisplayMode: document.getElementById('adminIdDisplayDropdown') ? document.getElementById('adminIdDisplayDropdown').getAttribute('data-value') : 'id', floatingIconsMode: document.getElementById('adminFloatingIconsDropdown')?.getAttribute('data-value') || 'dynamic', autoClassPattern: document.getElementById('adminAutoPatternDropdown')?.getAttribute('data-value') || 'true', oldClassConfig: window.adminTempOldClassConfig || [], disableStudentImages: document.getElementById('adminHideImagesDropdown') ? document.getElementById('adminHideImagesDropdown').getAttribute('data-value') : 'false',
-       forceCoachMarks: document.getElementById('adminForceCoachDropdown').getAttribute('data-value'),
+       forceCoachMarks: document.getElementById('adminForceCoachDropdown').getAttribute('data-value'), ...(window.getAdminExtraSettings ? window.getAdminExtraSettings() : {}),
        textStyle: document.getElementById('adminTextStyleDropdown').getAttribute('data-value'), classConfig: (window.adminTempClassConfig && window.adminTempClassConfig.length > 0) ? window.adminTempClassConfig : window.getClassConfigs(), guestConfig: window.adminTempGuestConfig || window.defaultGuestConfig,
        aboutData: {
            title: document.getElementById('adminAboutTitle').value.trim(),
@@ -5265,32 +5265,84 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
 
 <script>
 (function () {
-  // 1. Update Labels: "Previous Class" (2026) & "Previous 2025 Class" (2025)
+  // 0. Coach Marks CSS Fix + UI Tweaks
+  const patchStyle = document.createElement('style');
+  patchStyle.textContent = `
+    body.coach-active .action-row { z-index: auto !important; animation: none !important; transform: none !important; opacity: 1 !important; }
+    body.coach-active .tabs-track { animation: none !important; transform: none !important; opacity: 1 !important; }
+    body.coach-active .student-grid { overflow: visible !important; contain: none !important; }
+    body.coach-active .coach-highlight {
+      position: relative !important;
+      z-index: 10002 !important;
+      opacity: 1 !important;
+      box-shadow: 0 0 0 4px var(--ios-blue), 0 8px 24px rgba(0,0,0,0.35) !important;
+    }
+    body.coach-active:not([data-theme="dark"]) .coach-highlight { background: #FFFFFF !important; }
+    body.coach-active[data-theme="dark"] .coach-highlight { background: #2C2C2E !important; }
+  `;
+  document.head.appendChild(patchStyle);
+
+  // 1. Update Website Title (2027) & Labels ("Previous Class" + "Previous 2025 Class")
+  document.title = 'Student Allocation List 2027';
   if (typeof uiText !== 'undefined') {
-    if (uiText.en) { uiText.en.label2025 = 'Previous Class'; uiText.en.mLabelOld = 'Previous Class'; uiText.en.labelOld2025 = 'Previous 2025 Class'; uiText.en.mLabelOld2025 = 'Previous 2025 Class'; }
-    if (uiText.bm) { uiText.bm.label2025 = 'Kelas Terdahulu'; uiText.bm.mLabelOld = 'Kelas Terdahulu'; uiText.bm.labelOld2025 = 'Kelas 2025 Terdahulu'; uiText.bm.mLabelOld2025 = 'Kelas 2025 Terdahulu'; }
-    if (uiText.cn) { uiText.cn.label2025 = '原班级'; uiText.cn.mLabelOld = '原班级'; uiText.cn.labelOld2025 = '2025 原班级'; uiText.cn.mLabelOld2025 = '2025 原班级'; }
+    if (uiText.en) {
+      uiText.en.title = 'Student Allocation<br/>List 2027';
+      uiText.en.label2025 = 'Previous Class';
+      uiText.en.mLabelOld = 'Previous Class';
+      uiText.en.labelOld2025 = 'Previous 2025 Class';
+      uiText.en.mLabelOld2025 = 'Previous 2025 Class';
+      uiText.en.statTabOld2025 = '2025 Class';
+    }
+    if (uiText.bm) {
+      uiText.bm.title = 'Senarai Penempatan<br/>Murid 2027';
+      uiText.bm.label2025 = 'Kelas Terdahulu';
+      uiText.bm.mLabelOld = 'Kelas Terdahulu';
+      uiText.bm.labelOld2025 = 'Kelas 2025 Terdahulu';
+      uiText.bm.mLabelOld2025 = 'Kelas 2025 Terdahulu';
+      uiText.bm.statTabOld2025 = 'Kelas 2025';
+    }
+    if (uiText.cn) {
+      uiText.cn.title = '2027年学生<br/>分班名单';
+      uiText.cn.label2025 = '原班级';
+      uiText.cn.mLabelOld = '原班级';
+      uiText.cn.labelOld2025 = '2025 原班级';
+      uiText.cn.mLabelOld2025 = '2025 原班级';
+      uiText.cn.statTabOld2025 = '2025 班级';
+    }
   }
-  const syncOldLabels = () => {
-    const t = (typeof uiText !== 'undefined' && uiText[curLang]) ? uiText[curLang] : { label2025: 'Previous Class', mLabelOld: 'Previous Class', labelOld2025: 'Previous 2025 Class', mLabelOld2025: 'Previous 2025 Class' };
+  const syncStaticTexts = () => {
+    const lg = typeof curLang !== 'undefined' ? curLang : 'en';
+    const t = (typeof uiText !== 'undefined' && uiText[lg]) ? uiText[lg] : {
+      title: 'Student Allocation<br/>List 2027', label2025: 'Previous Class', mLabelOld: 'Previous Class',
+      labelOld2025: 'Previous 2025 Class', mLabelOld2025: 'Previous 2025 Class', statTabOld2025: '2025 Class'
+    };
+    const ttl = document.getElementById('labelTitle'); if (ttl) ttl.innerHTML = t.title;
     const l25 = document.getElementById('label2025'); if (l25) l25.innerText = t.label2025;
     const mlo = document.getElementById('mLabelOld'); if (mlo) mlo.innerText = t.mLabelOld;
     const lo25 = document.getElementById('labelOld2025'); if (lo25) lo25.innerText = t.labelOld2025;
     const mlo25 = document.getElementById('mLabelOld2025'); if (mlo25) mlo25.innerText = t.mLabelOld2025;
+    const st25 = document.getElementById('txtStatOld2025'); if (st25) st25.innerText = t.statTabOld2025;
+    const eb = document.getElementById('nwEyebrow');
+    if (eb) eb.innerText = lg === 'bm' ? 'PENEMPATAN MURID 2027' : (lg === 'cn' ? '2027年学生分班' : 'STUDENT ALLOCATION 2027');
   };
-  syncOldLabels();
 
-  // Inject "Previous 2025 Class" row into Student Modal
+  // Inject "Previous 2025 Class" into Student Modal
   const mOldItem = document.getElementById('mOld')?.parentElement;
   if (mOldItem && !document.getElementById('mOld2025Row')) {
     mOldItem.insertAdjacentHTML('afterend', `<div class="info-item" id="mOld2025Row"><span class="m-label anim-text-change" id="mLabelOld2025">Previous 2025 Class</span><span class="m-val" id="mOld2025">-</span></div>`);
   }
 
-  // Inject "Previous 2025 Class" filter row into Filter Drawer
+  // Inject "Previous 2025 Class" into Filter Drawer
   if (typeof filterState !== 'undefined' && filterState.old2025 === undefined) filterState.old2025 = '';
   const c25Wrap = document.getElementById('chipCont2025')?.parentElement;
   if (c25Wrap && !document.getElementById('chipContOld2025')) {
     c25Wrap.insertAdjacentHTML('afterend', `<div style="margin-bottom:20px;"><span class="filter-heading anim-text-change" id="labelOld2025">Previous 2025 Class</span><div class="scroll-row" id="chipContOld2025"></div></div>`);
+  }
+
+  // Inject "2025 Class" button into Statistics Segmented Control
+  const stCtrl = document.querySelector('#statsControls .seg-control');
+  if (stCtrl && !document.getElementById('btnStatOld2025')) {
+    stCtrl.insertAdjacentHTML('beforeend', `<button class="seg-btn" id="btnStatOld2025" onclick="window.switchStat('old2025')"><span class="anim-text-change" id="txtStatOld2025">2025 Class</span></button>`);
   }
 
   // Inject "Previous 2025 Class" input into Admin Student Form
@@ -5301,9 +5353,43 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       admOldEl.insertAdjacentHTML('afterend', `<input type="text" id="adminStOld2025" placeholder="Previous 2025 Class (e.g. 1B)" class="admin-input">`);
     }
   }
-  syncOldLabels();
 
-  // 2. Default to Form 3 + Master Rankings (B=1, H=2, K=3, M=4, P=5, U=6)
+  // Inject "2027 Classes | 2026 Classes" switch into Admin -> Classes Tab
+  const admTCont = document.getElementById('adminTab-teachers');
+  if (admTCont && !document.getElementById('adminClassYearSwitch')) {
+    admTCont.insertAdjacentHTML('afterbegin', `
+      <div class="seg-control" id="adminClassYearSwitch" style="margin-bottom:10px;">
+        <button type="button" class="seg-btn active" id="btnAdmYr2027" onclick="window.switchAdminClassYear('2027')">2027 Classes</button>
+        <button type="button" class="seg-btn" id="btnAdmYr2026" onclick="window.switchAdminClassYear('2026')">2026 Classes</button>
+      </div>
+    `);
+  }
+
+  // Inject 5 New Admin Settings right after Force Welcome Guide & Coach Marks
+  const fcCont = document.getElementById('adminForceCoachDropdown')?.closest('.custom-select-container');
+  const makeYesNoDrop = (idPrefix, labelId, labelText) => `
+    <p id="${labelId}" style="font-size:13px; color:var(--ios-text); margin:10px 0 4px;">${labelText}</p>
+    <div class="custom-select-container">
+      <div class="custom-select-header" id="${idPrefix}Header" onclick="window.toggleCustomSelect('${idPrefix}Dropdown')">
+        <span>No</span><span class="material-icons-round">expand_more</span>
+      </div>
+      <div class="custom-select-dropdown" id="${idPrefix}Dropdown" data-value="false">
+        <div class="custom-option" onclick="window.selectOption('${idPrefix}Dropdown','false',uiText[curLang]?.optUpdateNo||'No','${idPrefix}Header')">No</div>
+        <div class="custom-option" onclick="window.selectOption('${idPrefix}Dropdown','true',uiText[curLang]?.optUpdateYes||'Yes','${idPrefix}Header')">Yes</div>
+      </div>
+    </div>`;
+  if (fcCont && !document.getElementById('adminHideMinigamesDropdown')) {
+    fcCont.insertAdjacentHTML('afterend',
+      makeYesNoDrop('adminHideMinigames', 'lblAdminHideMinigames', "Hide 'Mini-Games'") +
+      makeYesNoDrop('adminHideBirthday', 'lblAdminHideBirthday', "Hide 'Birthday'") +
+      makeYesNoDrop('adminHideStatusIcon', 'lblAdminHideStatusIcon', "Hide 'Status Icon'") +
+      makeYesNoDrop('adminHideStaff', 'lblAdminHideStaff', "Hide 'Staff Directory'") +
+      makeYesNoDrop('adminHideMoe', 'lblAdminHideMoe', "Hide 'MOE Email (Copy)'")
+    );
+  }
+  syncStaticTexts();
+
+  // 2. Class Config & Master Rankings (B=1, H=2, K=3, M=4, P=5, U=6)
   const CLS_MASTER = {
     B: { name: 'Biru',   rank: 1, code: 'B', color: '#007AFF', darkColor: '#32ADE6' },
     H: { name: 'Hijau',  rank: 2, code: 'H', color: '#34C759', darkColor: '#32D74B' },
@@ -5351,7 +5437,6 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     return null;
   };
 
-  // Derive active classes from smkData so old Form 2 tabs disappear automatically
   window.getClassConfigs = function () {
     const rawCfg = (window.globalSettings && Array.isArray(window.globalSettings.classConfig) && window.globalSettings.classConfig.length > 0)
       ? window.globalSettings.classConfig
@@ -5403,7 +5488,321 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     return window.getClassRank(oldC);
   };
 
-  // Auto-fill Class Names & Rankings + Previous Class Rankings
+  // 3. Global Settings Extensions + 5 New Admin Toggles
+  window.shouldHideBday = () => (window.globalSettings && (window.globalSettings.hideIds === 'true' || window.globalSettings.hideBirthday === 'true')) || (window.isGuestMode && !window.guestCan('showBirthdays'));
+  window.shouldHideMoe = () => (window.globalSettings && window.globalSettings.hideMoe === 'true') || (window.isGuestMode && !window.guestCan('showMoe'));
+  const _origGetDispId = window.getDisplayIdValue;
+  window.getDisplayIdValue = function (rawId) {
+    const mode = window.globalSettings?.idDisplayMode || 'id';
+    if (mode !== 'id' && window.globalSettings?.hideBirthday === 'true') return null;
+    return _origGetDispId ? _origGetDispId(rawId) : rawId;
+  };
+
+  window.getAdminExtraSettings = () => ({
+    hideMinigames: document.getElementById('adminHideMinigamesDropdown')?.getAttribute('data-value') || 'false',
+    hideBirthday: document.getElementById('adminHideBirthdayDropdown')?.getAttribute('data-value') || 'false',
+    hideStatusIcon: document.getElementById('adminHideStatusIconDropdown')?.getAttribute('data-value') || 'false',
+    hideStaff: document.getElementById('adminHideStaffDropdown')?.getAttribute('data-value') || 'false',
+    hideMoe: document.getElementById('adminHideMoeDropdown')?.getAttribute('data-value') || 'false'
+  });
+
+  const syncMenuExtraVisibility = () => {
+    const hideMG = window.globalSettings?.hideMinigames === 'true';
+    const hideStaffGlobal = window.globalSettings?.hideStaff === 'true';
+    const hideStaffGuest = window.isGuestMode && window.guestCan && !window.guestCan('showStaff');
+    const hideStf = hideStaffGlobal || hideStaffGuest;
+
+    const stfRow = document.querySelector('#nmDirGrp [onclick*="openStaffModal"]');
+    const mgBtn = document.getElementById('nmGamesBtn');
+    const mgSub = document.getElementById('nmGamesSub');
+    const dirGrp = document.getElementById('nmDirGrp');
+    if (stfRow) stfRow.style.display = hideStf ? 'none' : 'flex';
+    if (mgBtn) mgBtn.style.display = hideMG ? 'none' : 'flex';
+    if (mgSub && hideMG) mgSub.classList.remove('open');
+    if (dirGrp) {
+      const anyVisible = !hideStf || !hideMG;
+      dirGrp.style.display = anyVisible ? 'block' : 'none';
+      if (dirGrp.nextElementSibling && dirGrp.nextElementSibling.classList.contains('nm-mac-sep')) {
+        dirGrp.nextElementSibling.style.display = anyVisible ? '' : 'none';
+      }
+      const rows = Array.from(dirGrp.children).filter(el => el.classList.contains('nm-row') && el.style.display !== 'none');
+      rows.forEach((r, i) => r.classList.toggle('has-sep', i < rows.length - 1));
+    }
+  };
+
+  const _origOpenStaff = window.openStaffModal;
+  window.openStaffModal = async function () {
+    if (window.globalSettings?.hideStaff === 'true') {
+      if (window.showToast) window.showToast('Disabled by Admin', 'lock');
+      return;
+    }
+    return _origOpenStaff ? _origOpenStaff.apply(this, arguments) : undefined;
+  };
+
+  let _prevUiSig = '';
+  const _origApplyGlobal = window.applyGlobalSettings;
+  window.applyGlobalSettings = function () {
+    if (_origApplyGlobal) _origApplyGlobal();
+    // Auto-upgrade old 2026 About title if still default
+    const abt = window.globalSettings?.aboutData;
+    if (abt && (!abt.title || abt.title === 'Student Allocation List 2026')) {
+      const cloned = Object.assign({}, abt, { title: 'Student Allocation List 2027' });
+      const origAbt = window.globalSettings.aboutData;
+      window.globalSettings.aboutData = cloned;
+      if (typeof renderAboutModal === 'function') renderAboutModal(cloned);
+      window.globalSettings.aboutData = origAbt;
+    }
+    const hideBday = window.globalSettings?.hideBirthday === 'true';
+    const bdayWrap = document.getElementById('btnSortBdayWrapper');
+    if (bdayWrap) bdayWrap.style.display = hideBday ? 'none' : '';
+    if (hideBday && typeof currentSortType !== 'undefined' && currentSortType === 'birthday') {
+      currentSortType = 'name'; sortAsc = true; if (typeof updateSortUI === 'function') updateSortUI();
+    }
+    syncMenuExtraVisibility();
+    const sig = [
+      window.globalSettings?.hideStatusIcon,
+      window.globalSettings?.hideBirthday,
+      window.globalSettings?.hideMoe,
+      window.globalSettings?.hideMinigames,
+      window.globalSettings?.hideStaff
+    ].join('|');
+    if (_prevUiSig && _prevUiSig !== sig && window.smkData && window.smkData.length && window.filterData) {
+      window.filterData();
+    }
+    _prevUiSig = sig;
+  };
+
+  const _origApplyGuest = window.applyGuestVisibility;
+  window.applyGuestVisibility = function () {
+    if (_origApplyGuest) _origApplyGuest();
+    syncMenuExtraVisibility();
+  };
+
+  // Export & Import Admin Settings support for the 5 new keys
+  const _origExpSet = window.exportAdminSettings;
+  window.exportAdminSettings = function () {
+    const _oBlob = window.Blob;
+    const origFn = _origExpSet;
+    const ex = window.getAdminExtraSettings();
+    const cfg = {
+      theme: document.getElementById('adminThemeDropdown')?.getAttribute('data-value') || 'dynamic',
+      textStyle: document.getElementById('adminTextStyleDropdown')?.getAttribute('data-value') || 'original',
+      maintenance: document.getElementById('adminMaintDropdown')?.getAttribute('data-value') || 'false',
+      disableGlass: document.getElementById('adminGlassDropdown')?.getAttribute('data-value') || 'dynamic',
+      statusIconStyle: document.getElementById('adminStatusIconsDropdown')?.getAttribute('data-value') || 'thumbs',
+      hideTheme: document.getElementById('adminHideThemeDropdown')?.getAttribute('data-value') || 'false',
+      hideStats: document.getElementById('adminHideStatsDropdown')?.getAttribute('data-value') || 'false',
+      hideIds: document.getElementById('adminHideIdsDropdown')?.getAttribute('data-value') || 'false',
+      disableStudentImages: document.getElementById('adminHideImagesDropdown')?.getAttribute('data-value') || 'false',
+      idDisplayMode: document.getElementById('adminIdDisplayDropdown')?.getAttribute('data-value') || 'id',
+      floatingIconsMode: document.getElementById('adminFloatingIconsDropdown')?.getAttribute('data-value') || 'dynamic',
+      autoClassPattern: document.getElementById('adminAutoPatternDropdown')?.getAttribute('data-value') || 'true',
+      oldClassConfig: window.adminTempOldClassConfig || [],
+      forceCoachMarks: document.getElementById('adminForceCoachDropdown')?.getAttribute('data-value') || 'false',
+      ...ex,
+      classConfig: window.adminTempClassConfig || window.getClassConfigs(),
+      guestConfig: window.adminTempGuestConfig || window.defaultGuestConfig,
+      aboutData: {
+        title: document.getElementById('adminAboutTitle')?.value || '',
+        version: document.getElementById('adminAboutVersion')?.value || '',
+        desc: document.getElementById('adminAboutDesc')?.value || '',
+        design: document.getElementById('adminAboutDesign')?.value || '',
+        footer: document.getElementById('adminAboutFooter')?.value || ''
+      },
+      updateScreen: {
+        enabled: document.getElementById('adminUpdateScreenDropdown')?.getAttribute('data-value') || 'false',
+        iconAdded: document.getElementById('adminIcon1Dropdown')?.getAttribute('data-value') || 'new_releases',
+        iconRemoved: document.getElementById('adminIcon2Dropdown')?.getAttribute('data-value') || 'build_circle',
+        changelogAdded: document.getElementById('adminUpdateAdded')?.value || '',
+        changelogRemoved: document.getElementById('adminUpdateRemoved')?.value || ''
+      }
+    };
+    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = 'admin_settings_2027_' + new Date().toISOString().split('T')[0] + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    if (window.showToast) window.showToast('Settings Exported!', 'download_done');
+  };
+
+  // 4. Auto-Populate Class Names & Rankings + Admin "2027 Classes | 2026 Classes"
+  window.adminClassYearMode = '2027';
+  const get2026ClassNames = () => ['2 Biru', '2 Hijau', '2 Kuning', '2 Merah', '2 Perang', '2 Ungu'];
+  const getActiveDutyKey = () => (window.adminClassYearMode === '2026') ? 'Hijau' : '3 Hijau';
+
+  window.switchAdminClassYear = function (yr) {
+    window.adminClassYearMode = yr;
+    document.getElementById('btnAdmYr2027')?.classList.toggle('active', yr === '2027');
+    document.getElementById('btnAdmYr2026')?.classList.toggle('active', yr === '2026');
+    const d3 = document.getElementById('adminTClassDropdown');
+    if (d3) {
+      if (yr === '2026') {
+        const list26 = get2026ClassNames();
+        d3.innerHTML = list26.map(l => `<div class="custom-option" onclick="window.selectOption('adminTClassDropdown','${l}','${l}','adminTClassHeader','loadAdminTeacherForm')">${l}</div>`).join('');
+        window.selectOption('adminTClassDropdown', list26[0], list26[0], 'adminTClassHeader', 'loadAdminTeacherForm');
+      } else {
+        const cfgs = window.adminTempClassConfig && window.adminTempClassConfig.length ? window.adminTempClassConfig : window.getClassConfigs();
+        const disp = c => { const fm = c.form !== undefined ? String(c.form).trim() : '3'; return fm ? `${fm} ${c.name}`.trim() : String(c.name || '').trim(); };
+        d3.innerHTML = cfgs.map(c => { const l = disp(c); return `<div class="custom-option" onclick="window.selectOption('adminTClassDropdown','${l.replace(/'/g, "\\'")}','${l.replace(/'/g, "\\'")}','adminTClassHeader','loadAdminTeacherForm')">${l}</div>`; }).join('');
+        const firstL = disp(cfgs[0] || { form: '3', name: 'Biru' });
+        window.selectOption('adminTClassDropdown', firstL, firstL, 'adminTClassHeader', 'loadAdminTeacherForm');
+      }
+    }
+  };
+
+  const resolveClassStorageKeys = (clsRaw) => {
+    const shortCls = window.getShortClassName ? window.getShortClassName(clsRaw) : clsRaw.replace(/^\d+\s+/, '');
+    if (window.adminClassYearMode === '2026') {
+      const tKey = window.adminTempTeachers[clsRaw] ? clsRaw : (window.adminTempTeachers[shortCls] ? shortCls : shortCls);
+      const nKey = window.adminTempNotices[clsRaw] ? clsRaw : (window.adminTempNotices[shortCls] ? shortCls : shortCls);
+      return { tKey, nKey };
+    }
+    return { tKey: clsRaw, nKey: clsRaw };
+  };
+
+  const ensureDutyBucket = (dKey) => {
+    const emptyDay = () => ({ wipe: [], sweep: [], arrange: [], trash: [] });
+    if (!window.adminTempDuty[dKey] || !window.adminTempDuty[dKey]['Monday']) {
+      window.adminTempDuty[dKey] = { Monday: emptyDay(), Tuesday: emptyDay(), Wednesday: emptyDay(), Thursday: emptyDay(), Friday: emptyDay() };
+    }
+    return window.adminTempDuty[dKey];
+  };
+
+  const getHijauStudentsForDuty = () => {
+    const list = window.adminTempStudents || [];
+    if (window.adminClassYearMode === '2026') {
+      return list.filter(s => String(s.oldClass || '').toUpperCase() === '2H' || String(s.newClass || '').toUpperCase().includes('2 HIJAU')).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return list.filter(s => String(s.newClass || '').toUpperCase().includes('3 HIJAU')).sort((a, b) => a.name.localeCompare(b.name));
+  };
+
+  window.renderAdminDutyDropdowns = () => {
+    const hijauStudents = getHijauStudentsForDuty();
+    ['wipe', 'sweep', 'arrange', 'trash'].forEach(cat => {
+      let html = '';
+      hijauStudents.forEach(s => {
+        const cnText = (s.cn && s.cn !== '-') ? ` &bull; ${s.cn}` : '';
+        html += `<div class="custom-option duty-opt-${cat}" onclick="window.adminAddDuty('${cat}', '${s.id}')">${s.name}${cnText}</div>`;
+      });
+      const el = document.getElementById('adminDutyList_' + cat);
+      if (el) el.innerHTML = html;
+    });
+    let ukHtml = `<div class="custom-option uk-opt" onclick="window.selectOption('adminUkDropdown', '-', '- None -', 'adminUkHeader')">- None -</div>`;
+    hijauStudents.forEach(s => {
+      const cnText = (s.cn && s.cn !== '-') ? ` (${s.cn})` : '';
+      ukHtml += `<div class="custom-option uk-opt" onclick="window.selectOption('adminUkDropdown', '${s.id}', '${s.name.replace(/'/g, "\\'")}', 'adminUkHeader')">${s.name}${cnText}</div>`;
+    });
+    const ukEl = document.getElementById('adminUkList');
+    if (ukEl) ukEl.innerHTML = ukHtml;
+  };
+
+  window.renderAdminDutyChips = () => {
+    const dKey = getActiveDutyKey(), day = window.adminCurrentDutyDay || 'Monday';
+    const dutyRoot = ensureDutyBucket(dKey), dutyData = dutyRoot[day] || {};
+    ['wipe', 'sweep', 'arrange', 'trash'].forEach(cat => {
+      const cont = document.getElementById('adminDutyChips_' + cat);
+      if (!cont) return;
+      let html = '';
+      (dutyData[cat] || []).forEach(id => {
+        const stu = window.adminTempStudents.find(s => s.id === id);
+        const name = stu ? stu.name : id;
+        html += `<div style="background:var(--ios-input);padding:6px 12px;border-radius:12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;border:1px solid var(--glass-border);margin-bottom:4px;">${name} <span class="material-icons-round" style="font-size:16px;color:#FF3B30;cursor:pointer;" onclick="window.adminRemoveDuty('${cat}','${id}')">close</span></div>`;
+      });
+      cont.innerHTML = html;
+    });
+  };
+
+  window.adminAddDuty = (cat, id) => {
+    if (!id) return;
+    const dKey = getActiveDutyKey(), day = window.adminCurrentDutyDay || 'Monday';
+    const dutyRoot = ensureDutyBucket(dKey);
+    if (!dutyRoot[day][cat].includes(id)) {
+      if (dutyRoot[day][cat].length >= 2) window.showToast(uiText[curLang].dutyMax || 'Maximum 2 students allowed per duty!', 'error_outline');
+      else { dutyRoot[day][cat].push(id); window.renderAdminDutyChips(); }
+    }
+    const drop = document.getElementById('adminDutyDropdown_' + cat);
+    if (drop) { drop.classList.remove('show'); drop.parentElement.classList.remove('active-select'); drop.parentElement.style.zIndex = '1'; }
+  };
+
+  window.adminRemoveDuty = (cat, id) => {
+    const dKey = getActiveDutyKey(), day = window.adminCurrentDutyDay || 'Monday';
+    const dutyRoot = ensureDutyBucket(dKey);
+    dutyRoot[day][cat] = dutyRoot[day][cat].filter(x => x !== id);
+    window.renderAdminDutyChips();
+  };
+
+  window.exportDutyJSON = function () {
+    const dKey = getActiveDutyKey(), target = window.adminTempDuty?.[dKey];
+    if (!target || Object.keys(target).length === 0) { if (window.showToast) window.showToast('No duty data to export.', 'error_outline'); return; }
+    const payload = { [dKey]: target };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `duty_roster_${dKey.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    if (window.showToast) window.showToast('Exported JSON', 'download_done');
+  };
+
+  const _origLoadTeacher = window.loadAdminTeacherForm;
+  window.loadAdminTeacherForm = function () {
+    const clsRaw = document.getElementById('adminTClassDropdown')?.getAttribute('data-value') || '3 Biru';
+    const { tKey, nKey } = resolveClassStorageKeys(clsRaw);
+    const dutySec = document.getElementById('adminDutySection');
+    if (clsRaw.toLowerCase().includes('hijau')) {
+      if (dutySec) {
+        dutySec.style.display = 'block';
+        const dLbl = dutySec.querySelector('label');
+        if (dLbl) dLbl.innerText = `Cleaning Duty (${clsRaw})`;
+      }
+      const dKey = getActiveDutyKey();
+      const dData = ensureDutyBucket(dKey);
+      window.renderAdminDutyDropdowns();
+      const ukId = dData.unitKebersihan || '-';
+      let ukName = '- None -';
+      if (ukId !== '-') { const stu = window.adminTempStudents.find(s => s.id === ukId); if (stu) ukName = stu.name; }
+      window.selectOption('adminUkDropdown', ukId, ukName, 'adminUkHeader');
+      window.renderAdminDutyChips();
+    } else if (dutySec) {
+      dutySec.style.display = 'none';
+    }
+    const tData = window.adminTempTeachers[tKey] || { g: '', p: '' };
+    const noticeData = window.adminTempNotices[nKey] || '';
+    document.getElementById('adminTg').value = tData.g || '';
+    document.getElementById('adminTp').value = tData.p || '';
+    if (typeof noticeData === 'object' && noticeData !== null) {
+      document.getElementById('adminClassNotice').value = noticeData.text || '';
+      const iv = noticeData.icon || 'info';
+      window.selectIconOption('adminNoticeIconDropdown', iv, iv.charAt(0).toUpperCase() + iv.slice(1), 'adminNoticeIconHeader');
+      window._adminNoticeColorVal = noticeData.color || '#FF9500';
+      const sv = noticeData.style || 'soft', sL = { soft: 'Soft (Default)', solid: 'Solid Fill', outline: 'Outline Only', glow: 'Glowing' };
+      window.selectOption('adminNoticeStyleDropdown', sv, sL[sv] || 'Soft (Default)', 'adminNoticeStyleHeader');
+    } else {
+      document.getElementById('adminClassNotice').value = noticeData;
+      window.selectIconOption('adminNoticeIconDropdown', 'info', 'Info', 'adminNoticeIconHeader');
+      window._adminNoticeColorVal = '#FF9500';
+      window.selectOption('adminNoticeStyleDropdown', 'soft', 'Soft (Default)', 'adminNoticeStyleHeader');
+    }
+    const sw = document.getElementById('adminNoticeSwatchBtn');
+    if (sw) sw.style.background = (window._adminNoticeColorVal === 'follow_class') ? (window.getClassColor ? window.getClassColor(clsRaw) : '#007AFF') : window._adminNoticeColorVal;
+  };
+
+  window.adminApplyTeacher = function () {
+    const clsRaw = document.getElementById('adminTClassDropdown')?.getAttribute('data-value') || '3 Biru';
+    const { tKey, nKey } = resolveClassStorageKeys(clsRaw);
+    window.adminTempTeachers[tKey] = { g: document.getElementById('adminTg').value.trim(), p: document.getElementById('adminTp').value.trim() };
+    if (clsRaw.toLowerCase().includes('hijau')) {
+      const dKey = getActiveDutyKey();
+      const dData = ensureDutyBucket(dKey);
+      const ukDrop = document.getElementById('adminUkDropdown');
+      dData.unitKebersihan = ukDrop ? ukDrop.getAttribute('data-value') : '-';
+    }
+    window.adminTempNotices[nKey] = {
+      text: document.getElementById('adminClassNotice').value.trim(),
+      icon: document.getElementById('adminNoticeIconDropdown').getAttribute('data-value') || 'info',
+      color: window._adminNoticeColorVal || '#FF9500',
+      style: document.getElementById('adminNoticeStyleDropdown').getAttribute('data-value') || 'soft'
+    };
+    if (window.showToast) window.showToast(`${clsRaw} Updated in Queue`, 'school');
+  };
+
   window.autoPopulateConfigs = function (students, opts = {}) {
     const list = Array.isArray(students) ? students : [];
     const existing = Array.isArray(window.adminTempClassConfig) && window.adminTempClassConfig.length ? window.adminTempClassConfig : window.getClassConfigs();
@@ -5493,8 +5892,7 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
           const _pv = _prevId.get(sid) || _prevNm.get(_nm) || {};
           const _pk = (a, b) => (a && a !== '-') ? a : ((b && b !== '-') ? b : '-');
           return {
-            id: sid,
-            name: _nm,
+            id: sid, name: _nm,
             cn: _pk(st.cn || st.cname || st.chinese_name, _pv.cn),
             oldClass: _pk(st.oldClass || st.last_class || st.prev_class, _pv.oldClass),
             oldClass2025: _pk(st.oldClass2025 || st.class2025, _pv.oldClass2025),
@@ -5519,13 +5917,24 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   window.openAdminPanel = function () {
     if (_origOpenAdmin) _origOpenAdmin();
     window.autoPopulateConfigs(window.adminTempStudents, { fromImport: true });
+    // Populate 5 new Admin settings dropdowns
+    const yn = (v) => v === 'true' ? (uiText[curLang]?.optUpdateYes || 'Yes') : (uiText[curLang]?.optUpdateNo || 'No');
+    const setYN = (prefix, val) => {
+      const v = val === 'true' ? 'true' : 'false';
+      if (document.getElementById(prefix + 'Dropdown')) window.selectOption(prefix + 'Dropdown', v, yn(v), prefix + 'Header');
+    };
+    setYN('adminHideMinigames', window.globalSettings?.hideMinigames);
+    setYN('adminHideBirthday', window.globalSettings?.hideBirthday);
+    setYN('adminHideStatusIcon', window.globalSettings?.hideStatusIcon);
+    setYN('adminHideStaff', window.globalSettings?.hideStaff);
+    setYN('adminHideMoe', window.globalSettings?.hideMoe);
+    window.switchAdminClassYear('2027');
   };
 
   const _origLoadForm = window.loadAdminStudentForm;
   window.loadAdminStudentForm = function () {
     if (_origLoadForm) _origLoadForm();
-    const id = window.adminSelectedStudentId;
-    const el25 = document.getElementById('adminStOld2025');
+    const id = window.adminSelectedStudentId, el25 = document.getElementById('adminStOld2025');
     if (el25) {
       if (id === 'NEW') el25.value = '';
       else { const st = window.adminTempStudents.find(s => s.id === id); el25.value = st ? (st.oldClass2025 || '-') : '-'; }
@@ -5560,7 +5969,291 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     window.refreshAdminStudentDropdown(newId);
   };
 
-  // Populate Previous 2025 Class filter row & modal field
+  // 5. Coach Marks Fixed (skips hidden elements & won't jump unnecessarily)
+  window.nextCoachStep = function () {
+    document.querySelectorAll('.coach-highlight').forEach(el => {
+      el.classList.remove('coach-highlight');
+      el.style.borderRadius = '';
+    });
+    document.getElementById('mainHeader')?.classList.remove('coach-header-lift');
+
+    window.currentCoachStep++;
+    if (window.currentCoachStep >= window.coachSteps.length) {
+      document.getElementById('coachOverlay')?.classList.remove('show');
+      document.body.classList.remove('coach-active');
+      return;
+    }
+    const step = window.coachSteps[window.currentCoachStep];
+    const targetEl = document.querySelector(step.target);
+    if (!targetEl || getComputedStyle(targetEl).display === 'none') {
+      window.nextCoachStep();
+      return;
+    }
+    if (step.target === '#btnMenuToggle') {
+      document.getElementById('mainHeader')?.classList.add('coach-header-lift');
+    }
+    targetEl.classList.add('coach-highlight');
+    if (step.target === '.search-box' || step.target === '#btnFavToggle' || step.target === '#btnStatsToggle' || step.target === '#classTabs') targetEl.style.borderRadius = '12px';
+    if (step.target === '#studentGrid .ios-cell') targetEl.style.borderRadius = '16px';
+    if (step.target === '#btnMenuToggle') targetEl.style.borderRadius = '50%';
+
+    const r0 = targetEl.getBoundingClientRect();
+    if (r0.top < 130 || r0.bottom > window.innerHeight - 40) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    const tooltip = document.getElementById('coachTooltip');
+    tooltip.style.transition = 'none';
+    tooltip.style.opacity = '0';
+    tooltip.innerText = uiText[curLang][step.textKey] || step.textKey;
+    const contText = document.querySelector('.coach-continue');
+    if (contText) contText.innerText = uiText[curLang].coachContinue || 'Tap anywhere to continue';
+
+    setTimeout(() => {
+      const rect = targetEl.getBoundingClientRect();
+      if (step.pos === 'center' || step.pos === 'bottom') {
+        tooltip.style.top = (rect.bottom + 20) + 'px';
+        tooltip.style.left = '50%';
+        tooltip.style.right = 'auto';
+        tooltip.style.transform = 'translateX(-50%)';
+      } else if (step.pos === 'menu') {
+        tooltip.style.top = (rect.bottom + 18) + 'px';
+        tooltip.style.left = 'auto';
+        tooltip.style.right = '16px';
+        tooltip.style.transform = 'none';
+      }
+      setTimeout(() => {
+        tooltip.style.transition = 'all 0.3s var(--ease-spring)';
+        tooltip.style.opacity = '1';
+      }, 10);
+    }, 300);
+  };
+
+  // 6. Statistics: Previous 2025 Class + Class Color Matching
+  const getStatColor = (label, idx) => {
+    if (currentStatMode === 'oldClass' || currentStatMode === 'old2025') {
+      const p = parseCls(label, true);
+      if (p && CLS_MASTER[p.code]) return isDark ? CLS_MASTER[p.code].darkColor : CLS_MASTER[p.code].color;
+      const fallback = ['#8E8E93', '#5856D6', '#00C7BE', '#30B0C7'];
+      return fallback[idx % fallback.length];
+    }
+    const colors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#8E8E93'];
+    return colors[idx % colors.length];
+  };
+
+  window.openStats = function () {
+    if (window.isGuestMode && !window.guestCan('showStats')) { window.showToast('Sign in to view Statistics', 'lock'); return; }
+    triggerHaptic();
+    const btnOld = document.getElementById('btnStatOldClass'), btnOld25 = document.getElementById('btnStatOld2025');
+    const card = document.getElementById('statsCard'), body = card.querySelector('.m-body');
+    if (currentStatView === 'list') { body.classList.add('view-mode-list'); body.classList.remove('view-mode-map'); }
+    else { body.classList.add('view-mode-map'); body.classList.remove('view-mode-list'); }
+    if (btnOld) btnOld.style.display = filterState.year2025 !== '' ? 'none' : '';
+    if (btnOld25) btnOld25.style.display = (filterState.old2025 || '') !== '' ? 'none' : '';
+    if ((currentStatMode === 'oldClass' && filterState.year2025 !== '') || (currentStatMode === 'old2025' && (filterState.old2025 || '') !== '')) {
+      currentStatMode = 'origin';
+    }
+    const titleEl = document.getElementById('labelStatsTitle');
+    titleEl.innerText = (currentClass === 'All') ? (uiText[curLang].allClasses || 'All Classes') : (uiText[curLang].labelStatsTitle || 'Statistics');
+    renderStats();
+    setTimeout(() => document.getElementById('statsOverlay').classList.add('open'), 10);
+  };
+
+  updateStatsUI = function (mode, view) {
+    const card = document.getElementById('statsCard'), body = card.querySelector('.m-body'), currentHeight = card.offsetHeight;
+    card.style.height = currentHeight + 'px';
+    const targets = [document.getElementById('statsVisuals'), document.getElementById('statsSummaryCard'), document.getElementById('statsDynamicRows'), document.getElementById('statsMap')].filter(Boolean);
+    targets.forEach(el => { el.classList.remove('fade-in'); el.classList.add('fade-out'); });
+    setTimeout(() => {
+      currentStatMode = mode; currentStatView = view;
+      if (view === 'list') { body.classList.add('view-mode-list'); body.classList.remove('view-mode-map'); }
+      else { body.classList.add('view-mode-map'); body.classList.remove('view-mode-list'); }
+      document.querySelectorAll('#statsControls .seg-btn').forEach(b => b.classList.remove('active'));
+      if (mode === 'origin') document.getElementById('btnStatOrigin')?.classList.add('active');
+      else if (mode === 'oldClass') document.getElementById('btnStatOldClass')?.classList.add('active');
+      else document.getElementById('btnStatOld2025')?.classList.add('active');
+      renderStats();
+      card.style.height = 'auto';
+      const newHeight = card.offsetHeight;
+      card.style.height = currentHeight + 'px';
+      card.offsetHeight;
+      card.style.transition = 'transform .4s var(--ease-ios), background .4s, height .4s var(--ease-ios)';
+      card.style.height = newHeight + 'px';
+      targets.forEach(el => { el.classList.remove('fade-out'); el.classList.add('fade-in'); setTimeout(() => el.classList.remove('fade-in'), 300); });
+      setTimeout(() => { card.style.height = null; card.style.transition = ''; }, 400);
+    }, 250);
+  };
+
+  window.applyStatFilter = function (mode, label) {
+    triggerHaptic();
+    document.getElementById('searchInput').value = '';
+    const key = mode === 'origin' ? 'origin' : (mode === 'old2025' ? 'old2025' : 'year2025');
+    const contId = mode === 'origin' ? 'chipContOrigin' : (mode === 'old2025' ? 'chipContOld2025' : 'chipCont2025');
+    filterState[key] = label;
+    const cont = document.getElementById(contId);
+    if (cont) {
+      cont.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      const target = Array.from(cont.querySelectorAll('.chip')).find(c => c.innerText === label);
+      if (target) { target.classList.add('active'); cont.scrollTo({ left: target.offsetLeft - (cont.offsetWidth / 2) + (target.offsetWidth / 2), behavior: 'smooth' }); }
+    }
+    filterData();
+    window.closeStats();
+    window.showToast('Filtered by ' + label, 'filter_list');
+  };
+
+  renderStats = function () {
+    const counts = {}, dataToAnalyze = currentFilteredData.length > 0 ? currentFilteredData : [], count = dataToAnalyze.length, txt = uiText[curLang];
+    let context = '';
+    const query = document.getElementById('searchInput').value, f25 = filterState.year2025, fOld25 = filterState.old2025 || '', fOrigin = filterState.origin;
+    if (query) context = `"${query}"`;
+    else if (f25 || fOld25 || fOrigin) context = 'Filtered';
+    else if (isFavMode) context = 'Favorites';
+    else if (currentClass === 'All') context = txt.allClasses || 'All Classes';
+    else context = currentClass;
+    if (count === 0) context = '';
+
+    const subEl = document.getElementById('labelStatsSub'), sortToggles = document.querySelectorAll('#statsControls .sort-toggle'), totalCountEl = document.getElementById('statsTotalCount');
+    if (totalCountEl) totalCountEl.innerText = count;
+    const listContainer = document.getElementById('statsListContainer');
+
+    if (count === 0) {
+      subEl.style.display = 'none'; sortToggles.forEach(el => el.style.display = 'none');
+      if (listContainer) listContainer.classList.add('is-empty');
+      document.getElementById('statsSummaryCard').style.display = 'flex';
+      document.getElementById('statsDynamicRows').innerHTML = `<div class="stats-empty-state-card"><span class="material-icons-round stats-empty-icon">data_exploration</span><div class="stats-empty-title">${txt.empty}</div><div class="stats-empty-sub">${txt.emptySub}</div></div>`;
+      document.getElementById('statsVisuals').style.display = 'none';
+      document.getElementById('statsMap').innerHTML = `<div style="width:100%;max-width:500px;margin:0 auto;display:flex;flex-direction:column;"><div class="stats-dash-card" style="width:100%;margin-bottom:20px;"><div class="stats-dash-left"><div class="stats-dash-label stats-dash-label-title">${txt.totalStudents}</div><div class="stats-dash-count">0</div></div><span class="material-icons-round stats-dash-icon">groups</span></div><div class="stats-empty-state"><span class="material-icons-round stats-empty-icon">wrong_location</span><div class="stats-empty-title">${txt.empty}</div><div class="stats-empty-sub">${txt.emptySub}</div></div></div>`;
+      return;
+    }
+
+    subEl.style.display = 'block';
+    subEl.innerText = `${txt.analyzing} ${count} Students (${context})`;
+    sortToggles.forEach(el => el.style.display = 'flex');
+    document.getElementById('statsSummaryCard').style.display = 'flex';
+    if (listContainer) listContainer.classList.remove('is-empty');
+    if (currentStatView === 'list') document.getElementById('statsVisuals').style.removeProperty('display');
+
+    dataToAnalyze.forEach(s => {
+      const key = currentStatMode === 'origin' ? (s.sch || '-') : (currentStatMode === 'old2025' ? (s.oldClass2025 || '-') : (s.oldClass || '-'));
+      counts[key] = (counts[key] || 0) + 1;
+    });
+
+    const sorted = Object.entries(counts).sort((a, b) => {
+      if (statSortCount) return b[1] - a[1];
+      if (currentStatMode === 'oldClass' || currentStatMode === 'old2025') {
+        return window.getOldClassRank(a[0]) - window.getOldClassRank(b[0]) || a[0].localeCompare(b[0]);
+      }
+      return a[0].localeCompare(b[0]);
+    });
+    document.getElementById('iconStatSort').innerText = statSortCount ? 'sort' : 'sort_by_alpha';
+
+    const pieSorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    let legendHtml = '';
+    const segments = [];
+    let currentDeg = 0;
+
+    if (currentStatView === 'list') {
+      document.getElementById('statsListContainer').style.removeProperty('display');
+      document.getElementById('statsMap').style.display = 'none';
+      if (pieSorted.length > 0) {
+        const limit = 6;
+        pieSorted.slice(0, limit).forEach((item, index) => {
+          const percent = (item[1] / count) * 100, color = getStatColor(item[0], index);
+          segments.push({ color, start: currentDeg, end: currentDeg + percent });
+          currentDeg += percent;
+          legendHtml += `<div class="legend-item" style="animation-delay:${index * 0.05}s"><div class="legend-dot" style="background:${color}"></div>${item[0]}</div>`;
+        });
+        if (pieSorted.length > limit) {
+          segments.push({ color: '#E5E5EA', start: currentDeg, end: 100 });
+          legendHtml += `<div class="legend-item" style="animation-delay:${limit * 0.05}s"><div class="legend-dot" style="background:#E5E5EA"></div>Others</div>`;
+        }
+        document.getElementById('statsLegend').innerHTML = legendHtml;
+        const pieEl = document.getElementById('statsPie');
+        if (pieAnimId) cancelAnimationFrame(pieAnimId);
+        pieEl.style.transition = 'none'; pieEl.style.transform = 'scale(0.5) rotate(-20deg)'; pieEl.style.opacity = '0';
+        void pieEl.offsetWidth;
+        pieEl.style.transition = 'transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease';
+        pieEl.style.transform = 'scale(1) rotate(0deg)'; pieEl.style.opacity = '1';
+        let start = null;
+        function step(timestamp) {
+          if (!start) start = timestamp;
+          const progress = Math.min((timestamp - start) / 1000, 1), revealPercent = (1 - Math.pow(1 - progress, 4)) * 100;
+          const gradParts = [];
+          for (let s of segments) { if (s.start >= revealPercent) break; gradParts.push(`${s.color} ${s.start}% ${Math.min(s.end, revealPercent)}%`); }
+          if (revealPercent < 100) gradParts.push(`transparent ${revealPercent}% 100%`);
+          pieEl.style.background = `conic-gradient(${gradParts.join(', ')})`;
+          if (progress < 1) pieAnimId = requestAnimationFrame(step);
+        }
+        pieAnimId = requestAnimationFrame(step);
+
+        const compBar = document.getElementById('statsCompBar');
+        let compHtml = '';
+        pieSorted.slice(0, limit).forEach((item, index) => {
+          compHtml += `<div class="comp-segment" style="width:0%; background:${getStatColor(item[0], index)}" data-width="${(item[1] / count) * 100}%"></div>`;
+        });
+        if (pieSorted.length > limit) {
+          const sumTop = pieSorted.slice(0, limit).reduce((acc, curr) => acc + curr[1], 0);
+          compHtml += `<div class="comp-segment" style="width:0%; background:rgba(128,128,128,0.3)" data-width="${((count - sumTop) / count) * 100}%"></div>`;
+        }
+        compBar.innerHTML = compHtml;
+      }
+
+      let max = Math.max(1, ...Object.values(counts));
+      const rowsHTML = sorted.map(([label, cnt], index) => {
+        const percent = (cnt / max) * 100, color = getStatColor(label, index);
+        return `<div class="stat-row-new"><div class="stat-row-label">${label}</div><div class="stat-progress-thick"><div class="stat-fill-thick" style="width:0%; background:${color}" data-width="${percent}%"></div></div><div class="stat-count-bold">${cnt}</div></div>`;
+      }).join('');
+      document.getElementById('statsDynamicRows').innerHTML = rowsHTML;
+      setTimeout(() => { document.querySelectorAll('.stat-fill-thick, .comp-segment').forEach(bar => { bar.style.width = bar.getAttribute('data-width'); }); }, 100);
+    } else {
+      document.getElementById('statsListContainer').style.display = 'none';
+      document.getElementById('statsMap').style.display = 'flex';
+      let max = Math.max(1, ...Object.values(counts));
+      document.getElementById('statsMap').innerHTML = sorted.map(([label, cnt], index) => {
+        const size = Math.max(50, 40 * (0.5 + (cnt / max) * 1.5)), color = getStatColor(label, index);
+        return `<div class="bubble" style="width:${size}px; height:${size}px; background:${color}30; color:${color}; border-color:${color}50;" onclick="window.applyStatFilter('${currentStatMode}', '${label.replace(/'/g, "\\'")}')"><span class="b-count">${cnt}</span><span class="b-label">${label}</span></div>`;
+      }).join('');
+    }
+  };
+
+  // 7. E-Datang: Fetch Form 2 (2026) Classes Until 2027-01-04
+  const _origFetchEHadir = window.fetchLiveEHadir;
+  window.fetchLiveEHadir = async function (cls) {
+    const pickY = document.getElementById('ehPickY')?.value, pickM = document.getElementById('ehPickM')?.value, pickD = document.getElementById('ehPickD')?.value;
+    const pickedDate = (pickY && pickM && pickD) ? `${pickY}-${String(pickM).padStart(2, '0')}-${String(pickD).padStart(2, '0')}` : null;
+    const btnTxt = document.getElementById('ehDateBtnTxt')?.innerText || '';
+    const todayKL = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+
+    // Intercept window.getClassConfigs temporarily for E-Datang before Jan 4, 2027
+    const checkDate = pickedDate || todayKL;
+    if (checkDate < '2027-01-04' && _origFetchEHadir) {
+      const prevGetCfgs = window.getClassConfigs;
+      const prevSmk = window.smkData;
+      // Map Form 3 tabs to Form 2 (2026) during 2026 school year (up to Jan 3, 2027)
+      let mappedCls = cls;
+      if (checkDate >= '2026-01-11' && /^3\s+/i.test(String(cls || ''))) {
+        mappedCls = cls.replace(/^3\s+/i, '2 ');
+      }
+      window.getClassConfigs = function () {
+        return ['Biru', 'Hijau', 'Kuning', 'Merah', 'Perang', 'Ungu'].map((nm, i) => ({
+          form: '2', name: nm, rank: i + 1, color: CLS_MASTER[nm.charAt(0)].color, darkColor: CLS_MASTER[nm.charAt(0)].darkColor, code: nm.charAt(0)
+        }));
+      };
+      // If looking at 2025 dates, ensure oldClass points to 2025 Form 1 class
+      if (checkDate < '2026-01-11' && Array.isArray(prevSmk)) {
+        window.smkData = prevSmk.map(s => Object.assign({}, s, { oldClass: s.oldClass2025 || s.oldClass }));
+      }
+      try {
+        return await _origFetchEHadir(mappedCls);
+      } finally {
+        window.getClassConfigs = prevGetCfgs;
+        window.smkData = prevSmk;
+      }
+    }
+    return _origFetchEHadir ? _origFetchEHadir(cls) : undefined;
+  };
+
+  // 8. Filter Chips, Modal, Context Menu, and List Rendering
   const _origInitChips = window.initFilterChips || (typeof initFilterChips === 'function' ? initFilterChips : null);
   window.initFilterChips = initFilterChips = function () {
     if (_origInitChips) _origInitChips();
@@ -5587,13 +6280,20 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   updateModalContent = function (student, index) {
     window.currentStudentObj = student;
     const res = _origUpdateModal.apply(this, arguments);
-    const el25 = document.getElementById('mOld2025');
-    const row25 = document.getElementById('mOld2025Row');
+    const hideStat = window.globalSettings?.hideStatusIcon === 'true';
+    const hideOld = window.shouldHideOldClass && window.shouldHideOldClass();
+    const el25 = document.getElementById('mOld2025'), row25 = document.getElementById('mOld2025Row');
     if (el25 && row25 && student) {
       el25.innerText = student.oldClass2025 || '-';
-      row25.style.display = (window.shouldHideOldClass && window.shouldHideOldClass()) ? 'none' : 'flex';
+      row25.style.display = hideOld ? 'none' : 'flex';
     }
-    syncOldLabels();
+    const statRow = document.getElementById('mRankIcon')?.parentElement;
+    if (statRow) statRow.style.display = (hideOld || hideStat) ? 'none' : 'flex';
+    if (hideStat) {
+      const fl = document.getElementById('cardFloatBg');
+      if (fl) fl.innerHTML = '';
+    }
+    syncStaticTexts();
     return res;
   };
 
@@ -5601,16 +6301,19 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
   window.switchLanguage = function (lang, skip) {
     const r = _origSwLang ? _origSwLang(lang, skip) : undefined;
     setTimeout(() => {
-      syncOldLabels();
+      syncStaticTexts();
       const cOld25 = document.getElementById('chipContOld2025');
       if (cOld25 && cOld25.children.length > 0 && typeof setTextAndAnimateWidth === 'function') {
         setTextAndAnimateWidth(cOld25.children[0], uiText[curLang].all);
       }
-    }, 280);
+      const lTxt = (typeof curLang !== 'undefined' && curLang === 'bm') ? { y27: 'Kelas 2027', y26: 'Kelas 2026' } : (typeof curLang !== 'undefined' && curLang === 'cn') ? { y27: '2027 班级', y26: '2026 班级' } : { y27: '2027 Classes', y26: '2026 Classes' };
+      const b27 = document.getElementById('btnAdmYr2027'), b26 = document.getElementById('btnAdmYr2026');
+      if (b27) b27.innerText = lTxt.y27;
+      if (b26) b26.innerText = lTxt.y26;
+    }, 295);
     return r;
   };
 
-  // Override filterData: prevent legacy 2H banner/teachers from showing on Form 3, and support old2025 filter
   window.filterData = filterData = function () {
     const query = document.getElementById('searchInput').value.toLowerCase();
     const f25 = filterState.year2025, fOld25 = filterState.old2025 || '', fOrigin = filterState.origin;
@@ -5618,13 +6321,15 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
     const clearBtn = document.getElementById('reset-bar'), tabs = document.getElementById('classTabs');
     const wrapSortClass = document.getElementById('btnSortClassWrapper'), wrapSortBday = document.getElementById('btnSortBdayWrapper');
     const tCard = document.getElementById('classInfoCard');
+    const hideStat = window.globalSettings?.hideStatusIcon === 'true';
+    const hideBday = window.globalSettings?.hideBirthday === 'true';
 
     if (isGlobalMode) {
       if (query !== '' || f25 !== '' || fOld25 !== '' || fOrigin !== '' || isFavMode) { clearBtn.classList.add('show'); tabs.classList.add('collapsed'); }
       else { clearBtn.classList.remove('show'); tabs.classList.remove('collapsed'); }
       tCard.classList.remove('show');
       if (wrapSortClass) wrapSortClass.classList.remove('collapsed');
-      if (wrapSortBday) wrapSortBday.classList.remove('collapsed');
+      if (wrapSortBday) wrapSortBday.classList.toggle('collapsed', hideBday);
       document.getElementById('classNoticeBanner').classList.remove('show');
     } else {
       clearBtn.classList.remove('show');
@@ -5727,7 +6432,8 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
           if (window.loadedFaceCache.has(photoUrl)) avatarContent += `<img class="avatar-img loaded" src="${photoUrl}" alt="${student.name}" decoding="async">`;
           else avatarContent += `<img class="avatar-img" data-src="${photoUrl}" alt="${student.name}" decoding="async">`;
         }
-        return `<div class="ios-cell${animCell ? ' cell-anim' : ''}" data-id="${student.id}"${animCell ? ' style="animation-delay:' + delay + 's"' : ''}><div class="avatar av-${cssClass}" style="background:${window.getClassColor(student.newClass)};">${avatarContent}</div><div class="cell-content"><div class="name-txt">${student.name}</div><div class="sub-txt">${subTxtHtml}</div>${roleHtml}</div><div class="status-group"><span class="material-icons-round fav-badge ${favClass}">favorite</span><span class="material-icons-round chevron" style="color:${rank.color}">${rank.icon}</span><span class="material-icons-round chevron">chevron_right</span></div></div>`;
+        const statIconHtml = hideStat ? '' : `<span class="material-icons-round chevron" style="color:${rank.color}">${rank.icon}</span>`;
+        return `<div class="ios-cell${animCell ? ' cell-anim' : ''}" data-id="${student.id}"${animCell ? ' style="animation-delay:' + delay + 's"' : ''}><div class="avatar av-${cssClass}" style="background:${window.getClassColor(student.newClass)};">${avatarContent}</div><div class="cell-content"><div class="name-txt">${student.name}</div><div class="sub-txt">${subTxtHtml}</div>${roleHtml}</div><div class="status-group"><span class="material-icons-round fav-badge ${favClass}">favorite</span>${statIconHtml}<span class="material-icons-round chevron">chevron_right</span></div></div>`;
       }).join('');
       grid.innerHTML = renderChunk(filtered.slice(0, 25), 0);
       if (filtered.length > 25) {
@@ -5745,6 +6451,9 @@ window.enterGuestMode = (fromInit = false) => { triggerHaptic(); window.isGuestM
       window.observeAvatars();
     }
   };
+
+  syncStaticTexts();
+  syncMenuExtraVisibility();
 })();
 </script>
 
